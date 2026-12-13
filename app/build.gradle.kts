@@ -2,6 +2,8 @@ plugins {
     alias(libs.plugins.android.application)
     // AGP 9 compiles Kotlin itself (built-in Kotlin); only the Compose compiler plugin is applied.
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.androidx.room)
 }
 
 android {
@@ -43,6 +45,11 @@ android {
     }
 }
 
+room {
+    // Exported schemas are committed: every schema change needs a Migration (never destructive).
+    schemaDirectory("$projectDir/schemas")
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
@@ -62,6 +69,12 @@ dependencies {
     implementation(libs.argon2kt) {
         exclude(group = "androidx.appcompat")
     }
+
+    // Encrypted database: Room on top of SQLCipher (whole DB file encrypted with the DEK).
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    ksp(libs.androidx.room.compiler)
+    implementation(libs.sqlcipher.android)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
