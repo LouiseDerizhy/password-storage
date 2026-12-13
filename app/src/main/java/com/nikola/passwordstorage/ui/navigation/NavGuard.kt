@@ -1,0 +1,34 @@
+package com.nikola.passwordstorage.ui.navigation
+
+import com.nikola.passwordstorage.core.security.LockState
+
+internal object Routes {
+    const val SETUP: String = "setup"
+    const val LOCK: String = "lock"
+    const val LIST: String = "list"
+    const val DETAIL: String = "entry/{id}"
+    const val EDIT: String = "edit?id={id}"
+
+    /** Screens that show vault data. Reachable only while unlocked. */
+    val VAULT_ROUTES: Set<String> = setOf(LIST, DETAIL, EDIT)
+
+    fun detail(id: Long): String = "entry/$id"
+    fun edit(id: Long? = null): String = if (id == null) "edit" else "edit?id=$id"
+}
+
+/**
+ * security.md §2 guard: given the lock state and the current route, where must the app be?
+ * Returns the route to force-navigate to (clearing the back stack), or null to stay.
+ */
+internal fun guardNavigation(state: LockState, currentRoute: String?): String? = when (state) {
+    LockState.Loading -> null
+    LockState.NotSetUp -> Routes.SETUP.takeIf { currentRoute != Routes.SETUP }
+    LockState.Locked -> Routes.LOCK.takeIf { currentRoute != Routes.LOCK }
+    LockState.Unlocked -> Routes.LIST.takeIf { currentRoute == null || currentRoute !in Routes.VAULT_ROUTES }
+}
+
+/** Start destination for a freshly created NavHost. */
+internal fun startRouteFor(state: LockState): String = guardNavigation(state, currentRoute = null) ?: Routes.LOCK
+
+/** Second line of defence: a vault screen renders its content only while unlocked. */
+internal fun canShowVaultContent(state: LockState): Boolean = state == LockState.Unlocked

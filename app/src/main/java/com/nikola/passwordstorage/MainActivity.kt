@@ -6,6 +6,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import com.nikola.passwordstorage.core.security.SecureWindow
 import com.nikola.passwordstorage.ui.navigation.PasswordStorageApp
 import com.nikola.passwordstorage.ui.theme.PasswordStorageTheme
@@ -20,9 +22,11 @@ public class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+        val lockStateManager = (application as App).container.lockStateManager
         setContent {
+            val lockState by lockStateManager.state.collectAsState()
             PasswordStorageTheme {
-                PasswordStorageApp()
+                PasswordStorageApp(lockState)
             }
         }
     }
