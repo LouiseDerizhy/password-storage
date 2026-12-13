@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     // AGP 9 compiles Kotlin itself (built-in Kotlin); only the Compose compiler plugin is applied.
@@ -23,11 +25,33 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // Release signing comes from keystore.properties at the repo root (gitignored, local only):
+    //   storeFile, storePassword, keyAlias, keyPassword.
+    // Without it (CI, fresh clone) the release APK is built unsigned instead of failing.
+    // Keep the keystore backed up: an update signed with another key cannot be installed over the
+    // app, and uninstalling deletes the vault.
+    val keystoreFile = rootProject.file("keystore.properties")
+    val releaseSigning = if (keystoreFile.isFile) {
+        val props = Properties().apply { keystoreFile.inputStream().use(::load) }
+        fun prop(name: String): String = requireNotNull(props.getProperty(name)) { "keystore.properties: missing $name" }
+        signingConfigs.create("release") {
+            storeFile = file(prop("storeFile"))
+            storePassword = prop("storePassword")
+            keyAlias = prop("keyAlias")
+            keyPassword = prop("keyPassword")
+            enableV2Signing = true
+            enableV3Signing = true
+        }
+    } else {
+        null
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             isDebuggable = false
+            releaseSigning?.let { signingConfig = it }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",

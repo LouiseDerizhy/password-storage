@@ -11,3 +11,6 @@
 .cxx/
 *.keystore
 *.jks
+
+# Release signing secrets (local only; see app/build.gradle.kts)
+keystore.properties
