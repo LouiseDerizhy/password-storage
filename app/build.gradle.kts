@@ -1,0 +1,70 @@
+plugins {
+    alias(libs.plugins.android.application)
+    // AGP 9 compiles Kotlin itself (built-in Kotlin); only the Compose compiler plugin is applied.
+    alias(libs.plugins.kotlin.compose)
+}
+
+android {
+    namespace = "com.nikola.passwordstorage"
+    compileSdk {
+        // Compose 1.13 requires API 37.1+; 37.2 is the latest stable platform.
+        version = release(37) { minorApiLevel = 2 }
+    }
+
+    defaultConfig {
+        applicationId = "com.nikola.passwordstorage"
+        minSdk = 26
+        targetSdk = 37
+        versionCode = 1
+        versionName = "0.1.0"
+
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            isDebuggable = false
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        compose = true
+    }
+}
+
+dependencies {
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.activity.compose)
+
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.foundation)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.ui.tooling.preview)
+    debugImplementation(libs.androidx.compose.ui.tooling)
+
+    // Non-secret key material storage (salts, Argon2 params, wrapped DEKs).
+    implementation(libs.androidx.datastore.preferences)
+    // Argon2id for PIN key derivation. It only uses androidx.annotation.@Keep from appcompat,
+    // so appcompat is excluded to keep the dependency surface small.
+    implementation(libs.argon2kt) {
+        exclude(group = "androidx.appcompat")
+    }
+
+    testImplementation(libs.junit)
+    androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.core)
+}
