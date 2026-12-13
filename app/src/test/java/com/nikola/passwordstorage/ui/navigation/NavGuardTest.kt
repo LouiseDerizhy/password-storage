@@ -28,7 +28,8 @@ class NavGuardTest {
     @Test fun `unlocked - vault routes stay, lock and setup move to the list`() {
         vaultRoutes.forEach { assertNull("on $it", guardNavigation(LockState.Unlocked, it)) }
         assertEquals(Routes.LIST, guardNavigation(LockState.Unlocked, Routes.LOCK))
-        assertEquals(Routes.LIST, guardNavigation(LockState.Unlocked, Routes.SETUP))
+        // Setup shows the biometric offer after unlocking, then navigates itself.
+        assertNull(guardNavigation(LockState.Unlocked, Routes.SETUP))
         assertEquals(Routes.LIST, guardNavigation(LockState.Unlocked, null))
     }
 

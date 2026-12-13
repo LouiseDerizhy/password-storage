@@ -46,6 +46,14 @@ public sealed interface BiometricUnlockResult {
     public class Failed(public val cause: Throwable) : BiometricUnlockResult
 }
 
+/** Biometric-path operations the UI needs (implemented by [DekVault]; faked in ViewModel tests). */
+public interface BiometricKeys {
+    public suspend fun isBiometricEnabled(): Boolean
+    public suspend fun biometricEnrollmentCipher(): BiometricCipherResult
+    public suspend fun biometricUnlockCipher(): BiometricCipherResult
+    public suspend fun disableBiometric()
+}
+
 /**
  * Owns the key hierarchy of security.md §1:
  *
@@ -63,11 +71,11 @@ public class DekVault internal constructor(
     private val calibrate: () -> Argon2Params = kdf::calibrate,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val random: SecureRandom = SecureRandom(),
-) : VaultKeyAccess {
+) : VaultKeyAccess, BiometricKeys {
 
     override suspend fun isSetUp(): Boolean = withContext(dispatcher) { store.readPinWrap() != null }
 
-    public suspend fun isBiometricEnabled(): Boolean = withContext(dispatcher) { store.readBioWrap() != null }
+    override suspend fun isBiometricEnabled(): Boolean = withContext(dispatcher) { store.readBioWrap() != null }
 
     /**
      * First launch: generates the DEK, calibrates Argon2id, wraps and persists. Returns the DEK
@@ -141,7 +149,7 @@ public class DekVault internal constructor(
      * Step 1 of enabling biometrics: creates a fresh bio_wrap key and returns an ENCRYPT cipher for
      * BiometricPrompt. (A biometric-bound key needs authentication for encryption too.)
      */
-    public suspend fun biometricEnrollmentCipher(): BiometricCipherResult = withContext(dispatcher) {
+    override suspend fun biometricEnrollmentCipher(): BiometricCipherResult = withContext(dispatcher) {
         try {
             BiometricCipherResult.Ready(bioCiphers.enrollmentCipher())
         } catch (e: GeneralSecurityException) {
@@ -167,7 +175,7 @@ public class DekVault internal constructor(
      * Cipher for biometric unlock. On a permanently invalidated or missing bio_wrap key, disables the
      * biometric path (deletes key + wrapped_bio) and returns [BiometricCipherResult.Invalidated].
      */
-    public suspend fun biometricUnlockCipher(): BiometricCipherResult = withContext(dispatcher) {
+    override suspend fun biometricUnlockCipher(): BiometricCipherResult = withContext(dispatcher) {
         val stored = store.readBioWrap() ?: return@withContext BiometricCipherResult.NotEnabled
         when (val outcome = bioCiphers.unlockCipher(stored.box.iv)) {
             is BiometricCipherProvider.Outcome.Ready -> BiometricCipherResult.Ready(outcome.cipher)
@@ -191,7 +199,7 @@ public class DekVault internal constructor(
         }
 
     /** Deletes bio_wrap and wrapped_bio. The PIN path is untouched. */
-    public suspend fun disableBiometric(): Unit = withContext(dispatcher) { disableBiometricInternal() }
+    override suspend fun disableBiometric(): Unit = withContext(dispatcher) { disableBiometricInternal() }
 
     private suspend fun disableBiometricInternal() {
         store.clearBioWrap()

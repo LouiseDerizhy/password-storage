@@ -29,4 +29,16 @@ public object Dimens {
     public val IconSize: Dp = 24.dp
     public val EmptyStateIconSize: Dp = 48.dp
     public val MinTouchTarget: Dp = 48.dp
+    public val PinDotGap: Dp = 16.dp
+    public val PinKeyGapH: Dp = 24.dp
+    public val PinKeyGapV: Dp = 16.dp
+    public val PinShakeOffset: Dp = 12.dp
+    public val SectionGap: Dp = 32.dp
+    public val MessageMinHeight: Dp = 48.dp
+}
+
+/** ui-design.md motion: subtle, 150–250 ms. */
+public object Motion {
+    public const val SHAKE_MILLIS: Int = 200
+    public const val SHORT_MILLIS: Int = 200
 }

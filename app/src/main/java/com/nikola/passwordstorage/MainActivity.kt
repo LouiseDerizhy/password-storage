@@ -2,7 +2,7 @@ package com.nikola.passwordstorage
 
 import android.graphics.Color
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -12,7 +12,7 @@ import com.nikola.passwordstorage.core.security.SecureWindow
 import com.nikola.passwordstorage.ui.navigation.PasswordStorageApp
 import com.nikola.passwordstorage.ui.theme.PasswordStorageTheme
 
-public class MainActivity : ComponentActivity() {
+public class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         // Set before any content is drawn so no frame is ever capturable.
         SecureWindow.apply(window)

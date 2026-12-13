@@ -57,6 +57,11 @@ dependencies {
     // Auto-lock when the whole app goes to background (ProcessLifecycleOwner ON_STOP).
     implementation(libs.androidx.lifecycle.process)
     implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    // BiometricPrompt with CryptoObject (security.md §1 biometric path); Compose launcher API.
+    implementation(libs.androidx.biometric)
+    implementation(libs.androidx.biometric.compose)
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
@@ -80,6 +85,7 @@ dependencies {
     implementation(libs.sqlcipher.android)
 
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.core)
