@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Window background before Compose draws (avoids a white/black flash). Mirrors the `bg` token. -->
+    <color name="window_bg">#FFFFFF</color>
+    <color name="launcher_bg">#000000</color>
+    <color name="launcher_fg">#FFFFFF</color>
+</resources>
