@@ -6,15 +6,28 @@ import com.nikola.passwordstorage.core.crypto.DataStoreVaultKeyStore
 import com.nikola.passwordstorage.core.crypto.DekVault
 import com.nikola.passwordstorage.core.crypto.KeyManager
 import com.nikola.passwordstorage.core.crypto.PinKdf
+import com.nikola.passwordstorage.core.security.AndroidMonotonicClock
+import com.nikola.passwordstorage.core.security.AutoLock
+import com.nikola.passwordstorage.core.security.ClipboardGuard
+import com.nikola.passwordstorage.core.security.DataStoreLockoutStore
+import com.nikola.passwordstorage.core.security.LockStateManager
+import com.nikola.passwordstorage.core.security.LockoutPolicy
 import com.nikola.passwordstorage.data.db.DbFactory
 import com.nikola.passwordstorage.data.db.VaultDatabaseHolder
 import com.nikola.passwordstorage.data.repo.EntryRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 private val Context.vaultKeysDataStore by preferencesDataStore(name = "vault_keys")
+private val Context.securityStateDataStore by preferencesDataStore(name = "security_state")
 
 /** Manual DI root (no Hilt). Everything is created lazily, off the startup path. */
 public class AppContainer(context: Context) {
     private val appContext: Context = context.applicationContext
+
+    /** Lives as long as the process. Used for lock-time DB close and clipboard timers. */
+    public val applicationScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     public val dekVault: DekVault by lazy {
         DekVault(
@@ -24,10 +37,31 @@ public class AppContainer(context: Context) {
         )
     }
 
-    /** Opened with the DEK on unlock and closed on lock (by LockStateManager, next step). */
     public val databaseHolder: VaultDatabaseHolder by lazy {
         VaultDatabaseHolder(opener = { dek -> DbFactory.open(appContext, dek) })
     }
 
     public val entryRepository: EntryRepository by lazy { EntryRepository(databaseHolder) }
+
+    public val lockoutPolicy: LockoutPolicy by lazy {
+        LockoutPolicy(
+            store = DataStoreLockoutStore(appContext.securityStateDataStore),
+            clock = AndroidMonotonicClock(appContext.contentResolver),
+        )
+    }
+
+    public val lockStateManager: LockStateManager by lazy {
+        LockStateManager(
+            keys = dekVault,
+            database = databaseHolder,
+            lockout = lockoutPolicy,
+            scope = applicationScope,
+        )
+    }
+
+    public val autoLock: AutoLock by lazy { AutoLock(appContext, lockStateManager) }
+
+    public val clipboardGuard: ClipboardGuard by lazy {
+        ClipboardGuard(appContext, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate))
+    }
 }

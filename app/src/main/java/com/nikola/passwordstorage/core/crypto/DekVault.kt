@@ -1,5 +1,6 @@
 package com.nikola.passwordstorage.core.crypto
 
+import com.nikola.passwordstorage.core.security.VaultKeyAccess
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -62,9 +63,9 @@ public class DekVault internal constructor(
     private val calibrate: () -> Argon2Params = kdf::calibrate,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val random: SecureRandom = SecureRandom(),
-) {
+) : VaultKeyAccess {
 
-    public suspend fun isSetUp(): Boolean = withContext(dispatcher) { store.readPinWrap() != null }
+    override suspend fun isSetUp(): Boolean = withContext(dispatcher) { store.readPinWrap() != null }
 
     public suspend fun isBiometricEnabled(): Boolean = withContext(dispatcher) { store.readBioWrap() != null }
 
@@ -73,7 +74,7 @@ public class DekVault internal constructor(
      * (vault is unlocked; caller owns and must wipe it). Refuses to run if a vault already exists,
      * because overwriting wrapped_pin would make the existing data unrecoverable.
      */
-    public suspend fun setupWithPin(pin: CharArray): SecretBytes = withContext(dispatcher) {
+    override suspend fun setupWithPin(pin: CharArray): SecretBytes = withContext(dispatcher) {
         try {
             require(PinCodec.isValidPin(pin)) { "PIN must be exactly ${PinCodec.PIN_LENGTH} digits" }
             check(store.readPinWrap() == null) { "Vault is already set up" }
@@ -96,7 +97,7 @@ public class DekVault internal constructor(
         }
     }
 
-    public suspend fun unlockWithPin(pin: CharArray): PinUnlockResult = withContext(dispatcher) {
+    override suspend fun unlockWithPin(pin: CharArray): PinUnlockResult = withContext(dispatcher) {
         try {
             unlockWithPinInternal(pin)
         } finally {
@@ -156,7 +157,7 @@ public class DekVault internal constructor(
     }
 
     /** Step 2: after BiometricPrompt succeeded, wrap the (unlocked) DEK with the authorized cipher. */
-    public suspend fun enableBiometric(dek: SecretBytes, authenticatedCipher: Cipher): Unit = withContext(dispatcher) {
+    override suspend fun enableBiometric(dek: SecretBytes, authenticatedCipher: Cipher): Unit = withContext(dispatcher) {
         check(store.readPinWrap() != null) { "Set up the PIN before enabling biometrics" }
         val box = Gcm.sealWith(authenticatedCipher, dek.bytes(), AAD_BIO)
         store.writeBioWrap(StoredBioWrap(box))
@@ -177,7 +178,7 @@ public class DekVault internal constructor(
         }
     }
 
-    public suspend fun unlockWithBiometricCipher(authenticatedCipher: Cipher): BiometricUnlockResult =
+    override suspend fun unlockWithBiometricCipher(authenticatedCipher: Cipher): BiometricUnlockResult =
         withContext(dispatcher) {
             val stored = store.readBioWrap() ?: return@withContext BiometricUnlockResult.NotEnabled
             try {

@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Password Storage</string>
-    <string name="placeholder_subtitle">Offline vault. Nothing here yet.</string>
+    <!-- Placeholders until the screens are built. -->
+    <string name="placeholder_setup">Set up your PIN (screen coming next).</string>
+    <string name="placeholder_lock">Locked (lock screen coming next).</string>
+    <string name="placeholder_list">Vault (list coming next).</string>
+    <string name="placeholder_detail">Entry detail (coming next).</string>
+    <string name="placeholder_edit">Add / edit entry (coming next).</string>
 </resources>
