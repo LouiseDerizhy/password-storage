@@ -42,6 +42,12 @@ private val Caption = TextStyle(
     fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.sp,
 )
 
+/** Digits on the PIN pad keys. */
+public val PinKeyDigit: TextStyle = TextStyle(
+    fontFamily = InterFamily, fontWeight = FontWeight.Normal,
+    fontSize = 28.sp, lineHeight = 36.sp, letterSpacing = 0.sp,
+)
+
 /** Monospace style for the password reveal and the PIN dots area. */
 public val MonoBody: TextStyle = Body.copy(fontFamily = MonoFamily)
 

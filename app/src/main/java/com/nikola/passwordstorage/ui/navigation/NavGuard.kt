@@ -24,7 +24,11 @@ internal fun guardNavigation(state: LockState, currentRoute: String?): String? =
     LockState.Loading -> null
     LockState.NotSetUp -> Routes.SETUP.takeIf { currentRoute != Routes.SETUP }
     LockState.Locked -> Routes.LOCK.takeIf { currentRoute != Routes.LOCK }
-    LockState.Unlocked -> Routes.LIST.takeIf { currentRoute == null || currentRoute !in Routes.VAULT_ROUTES }
+    // SETUP stays put after setup() unlocks: it still has to show the optional biometric offer,
+    // then navigates to LIST itself. No vault data is reachable from the setup screen.
+    LockState.Unlocked -> Routes.LIST.takeIf {
+        currentRoute == null || (currentRoute !in Routes.VAULT_ROUTES && currentRoute != Routes.SETUP)
+    }
 }
 
 /** Start destination for a freshly created NavHost. */

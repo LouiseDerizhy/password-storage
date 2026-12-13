@@ -28,13 +28,15 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.nikola.passwordstorage.R
 import com.nikola.passwordstorage.core.security.LockState
+import com.nikola.passwordstorage.ui.lock.LockRoute
+import com.nikola.passwordstorage.ui.setup.SetupPinRoute
 import com.nikola.passwordstorage.ui.theme.Dimens
 import com.nikola.passwordstorage.ui.theme.PasswordStorageTheme
 
 /**
  * App root. The lock state decides where the user may be (see [guardNavigation]): whenever it
  * changes, the app force-navigates and clears the back stack, so Back can never return to a vault
- * screen after locking. Screens are placeholders until the UI steps.
+ * screen after locking. List/detail/edit are placeholders until their UI steps.
  */
 @Composable
 public fun PasswordStorageApp(lockState: LockState) {
@@ -50,8 +52,17 @@ public fun PasswordStorageApp(lockState: LockState) {
     }
 
     NavHost(navController = navController, startDestination = startRoute) {
-        composable(Routes.SETUP) { PlaceholderScreen(R.string.placeholder_setup) }
-        composable(Routes.LOCK) { PlaceholderScreen(R.string.placeholder_lock) }
+        composable(Routes.SETUP) {
+            SetupPinRoute(
+                onFinished = {
+                    navController.navigate(Routes.LIST) {
+                        popUpTo(navController.graph.id) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
+            )
+        }
+        composable(Routes.LOCK) { LockRoute() }
         composable(Routes.LIST) {
             VaultGuard(lockState) { PlaceholderScreen(R.string.placeholder_list) }
         }
@@ -125,6 +136,6 @@ private fun PlaceholderScreen(@StringRes subtitle: Int) {
 @Composable
 private fun PlaceholderScreenPreview() {
     PasswordStorageTheme {
-        PlaceholderScreen(R.string.placeholder_lock)
+        PlaceholderScreen(R.string.placeholder_list)
     }
 }

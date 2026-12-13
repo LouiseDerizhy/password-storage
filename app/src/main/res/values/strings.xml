@@ -1,9 +1,50 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Password Storage</string>
+
+    <!-- PIN pad & dots -->
+    <!-- Quantity follows the total (always 8): "%1$d of %2$d digits entered". -->
+    <plurals name="pin_dots_description">
+        <item quantity="one">%1$d of %2$d digit entered</item>
+        <item quantity="other">%1$d of %2$d digits entered</item>
+    </plurals>
+    <string name="pin_key_backspace">Delete last digit</string>
+    <string name="pin_key_biometric">Unlock with biometrics</string>
+
+    <!-- Setup -->
+    <string name="setup_enter_title">Create a PIN</string>
+    <string name="setup_enter_body">Choose 8 digits. You will enter this PIN every time you open the app.</string>
+    <string name="setup_warning_label">Important</string>
+    <string name="setup_warning_body">If you forget this PIN, your passwords cannot be recovered. There is no reset and no backup. Uninstalling the app or resetting this phone also deletes them.</string>
+    <string name="setup_confirm_title">Confirm your PIN</string>
+    <string name="setup_confirm_body">Enter the same 8 digits again.</string>
+    <string name="setup_error_mismatch">The PINs did not match. Start again.</string>
+    <string name="setup_error_create_failed">The vault could not be created. Try again.</string>
+    <string name="setup_creating">Securing your vault…</string>
+    <string name="setup_biometric_title">Enable biometric unlock?</string>
+    <string name="setup_biometric_body">Unlock with your fingerprint or face instead of typing your PIN. Your PIN always works too. If the biometrics on this phone change, this turns off until you enable it again.</string>
+    <string name="setup_biometric_enable">Enable</string>
+    <string name="setup_biometric_skip">Not now</string>
+    <string name="setup_biometric_unavailable">Biometric unlock is not available right now. You can turn it on later from the menu.</string>
+
+    <!-- Lock -->
+    <string name="lock_subtitle">Enter your PIN</string>
+    <plurals name="lock_wrong_pin_attempts_left">
+        <item quantity="one">Wrong PIN. %d attempt left before a timed lockout.</item>
+        <item quantity="other">Wrong PIN. %d attempts left before a timed lockout.</item>
+    </plurals>
+    <string name="lock_wrong_pin">Wrong PIN.</string>
+    <string name="lock_locked_out">Too many wrong attempts. Try again in %1$d:%2$02d.</string>
+    <string name="lock_keystore_failure">This vault cannot be opened on this phone. The device key that protects it is missing or damaged, so the data cannot be recovered.</string>
+    <string name="lock_biometric_invalidated">Biometric unlock was turned off because the biometrics on this phone changed. Use your PIN. You can turn it on again from the menu.</string>
+
+    <!-- Biometric prompt -->
+    <string name="biometric_unlock_title">Unlock Password Storage</string>
+    <string name="biometric_enroll_title">Enable biometric unlock</string>
+    <string name="biometric_use_pin">Use PIN</string>
+    <string name="biometric_cancel">Cancel</string>
+
     <!-- Placeholders until the screens are built. -->
-    <string name="placeholder_setup">Set up your PIN (screen coming next).</string>
-    <string name="placeholder_lock">Locked (lock screen coming next).</string>
     <string name="placeholder_list">Vault (list coming next).</string>
     <string name="placeholder_detail">Entry detail (coming next).</string>
     <string name="placeholder_edit">Add / edit entry (coming next).</string>
