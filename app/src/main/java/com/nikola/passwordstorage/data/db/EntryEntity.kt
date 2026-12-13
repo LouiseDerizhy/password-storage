@@ -1,3 +1,23 @@
 package com.nikola.passwordstorage.data.db
 
-// Placeholder: implemented in a later step (see CLAUDE.md package layout).
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+/**
+ * Room row (data-and-validation.md). The whole DB file is encrypted by SQLCipher with the DEK,
+ * so there is no per-field encryption. Empty optional fields are NULL, never "".
+ */
+@Entity(tableName = "entries", indices = [Index("service")])
+internal data class EntryEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val service: String,
+    val username: String?,
+    val email: String?,
+    val phone: String?,
+    val password: String,
+    val createdAt: Long,
+    val updatedAt: Long,
+) {
+    override fun toString(): String = "EntryEntity(id=$id, service=$service, <redacted>)"
+}

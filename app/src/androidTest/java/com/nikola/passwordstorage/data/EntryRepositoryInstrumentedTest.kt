@@ -1,0 +1,222 @@
+package com.nikola.passwordstorage.data
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.nikola.passwordstorage.core.crypto.SecretBytes
+import com.nikola.passwordstorage.data.db.DbFactory
+import com.nikola.passwordstorage.data.db.VaultDatabaseHolder
+import com.nikola.passwordstorage.data.repo.EntryRepository
+import com.nikola.passwordstorage.data.repo.VaultLockedException
+import com.nikola.passwordstorage.domain.Entry
+import com.nikola.passwordstorage.domain.EntryDraft
+import com.nikola.passwordstorage.domain.EntryValidator
+import com.nikola.passwordstorage.domain.ValidatedEntry
+import com.nikola.passwordstorage.domain.ValidationResult
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.security.SecureRandom
+
+/** Repository against an in-memory SQLCipher database keyed by a random DEK. */
+@RunWith(AndroidJUnit4::class)
+class EntryRepositoryInstrumentedTest {
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val dek = SecretBytes(ByteArray(32).also(SecureRandom()::nextBytes))
+    private var now = 1_000L
+    private val holder = VaultDatabaseHolder(opener = { DbFactory.open(context, it, name = null) })
+    private val repo = EntryRepository(holder, clock = { now })
+
+    @Before fun open() = runBlocking { holder.open(dek) }
+
+    @After fun tearDown() = runBlocking {
+        holder.close()
+        dek.wipe()
+    }
+
+    private fun entry(
+        service: String,
+        username: String? = "user",
+        email: String? = null,
+        phone: String? = null,
+        password: String = "pw",
+    ) = ValidatedEntry(service, username, email, phone, password)
+
+    private suspend fun insertAt(time: Long, e: ValidatedEntry): Long {
+        now = time
+        return repo.insert(e)
+    }
+
+    private suspend fun list(): List<Entry> = repo.observeEntries().first()
+
+    private inline fun assertLocked(block: () -> Unit) {
+        try {
+            block()
+            fail("expected VaultLockedException")
+        } catch (expected: VaultLockedException) {
+        }
+    }
+
+    // ---- CRUD -------------------------------------------------------------------------------------
+
+    @Test fun insertAndGetByIdRoundTripsExactly() = runBlocking {
+        val id = insertAt(5_000, entry("Google", "nikola", "a@b.co", "+6281234567", "  pass word  "))
+        val e = repo.getById(id)!!
+        assertEquals(id, e.id)
+        assertEquals("Google", e.service)
+        assertEquals("nikola", e.username)
+        assertEquals("a@b.co", e.email)
+        assertEquals("+6281234567", e.phone)
+        assertEquals("  pass word  ", e.password) // never trimmed
+        assertEquals(5_000, e.createdAt)
+        assertEquals(5_000, e.updatedAt)
+    }
+
+    @Test fun getByIdMissingReturnsNull() = runBlocking {
+        assertNull(repo.getById(42))
+    }
+
+    @Test fun emptyOptionalFieldsAreStoredAsNullNeverEmptyString() = runBlocking {
+        val validated = EntryValidator.validate(EntryDraft("Google", "nikola", "   ", "", "pw"))
+        val id = repo.insert((validated as ValidationResult.Valid).entry)
+        val e = repo.getById(id)!!
+        assertNull(e.email)
+        assertNull(e.phone)
+        val db = holder.database.value!!.openHelper.readableDatabase
+        db.query("SELECT COUNT(*) FROM entries WHERE username = '' OR email = '' OR phone = ''").use { c ->
+            c.moveToFirst()
+            assertEquals(0, c.getInt(0))
+        }
+    }
+
+    @Test fun updateReplacesContentBumpsUpdatedAtKeepsCreatedAt() = runBlocking {
+        val id = insertAt(1_000, entry("Google", "old"))
+        now = 9_000
+        assertTrue(repo.update(id, entry("Gmail", null, "new@b.co", null, "new-pw")))
+        val e = repo.getById(id)!!
+        assertEquals("Gmail", e.service)
+        assertNull(e.username)
+        assertEquals("new@b.co", e.email)
+        assertEquals("new-pw", e.password)
+        assertEquals(1_000, e.createdAt)
+        assertEquals(9_000, e.updatedAt)
+    }
+
+    @Test fun updateMissingReturnsFalseAndChangesNothing() = runBlocking {
+        insertAt(1_000, entry("Google"))
+        assertFalse(repo.update(999, entry("X")))
+        assertEquals(listOf("Google"), list().map { it.service })
+    }
+
+    @Test fun deleteRemovesOnlyThatEntry() = runBlocking {
+        val a = insertAt(1, entry("A"))
+        val b = insertAt(2, entry("B"))
+        assertTrue(repo.delete(a))
+        assertNull(repo.getById(a))
+        assertEquals(listOf(b), list().map { it.id })
+    }
+
+    @Test fun deleteMissingReturnsFalse() = runBlocking {
+        assertFalse(repo.delete(123))
+    }
+
+    // ---- ordering: service COLLATE NOCASE ASC, then updatedAt DESC ------------------------------
+
+    @Test fun listIsSortedCaseInsensitivelyThenMostRecentlyUpdatedFirst() = runBlocking {
+        insertAt(1, entry("facebook"))
+        insertAt(2, entry("Google", "older"))
+        insertAt(3, entry("apple"))
+        insertAt(5, entry("google", "newer"))
+        insertAt(4, entry("Instagram"))
+        assertEquals(
+            listOf("apple" to "user", "facebook" to "user", "google" to "newer", "Google" to "older", "Instagram" to "user"),
+            list().map { it.service to it.username },
+        )
+    }
+
+    @Test fun duplicateServiceNamesAreAllowed() = runBlocking {
+        insertAt(1, entry("Google", "work"))
+        insertAt(2, entry("Google", "personal"))
+        assertEquals(listOf("personal", "work"), list().map { it.username })
+    }
+
+    @Test fun updatingAnEntryMovesItFirstAmongSameService() = runBlocking {
+        val older = insertAt(1, entry("Google", "a"))
+        insertAt(2, entry("Google", "b"))
+        now = 10
+        repo.update(older, entry("Google", "a"))
+        assertEquals(listOf("a", "b"), list().map { it.username })
+    }
+
+    @Test fun emptyVaultEmitsEmptyList() = runBlocking {
+        assertEquals(emptyList<Entry>(), list())
+    }
+
+    @Test fun flowEmitsAgainAfterChanges() = runBlocking {
+        val firstSeen = CompletableDeferred<Unit>()
+        val emissions = async(Dispatchers.Default) {
+            withTimeout(10_000) {
+                repo.observeEntries().onEach { firstSeen.complete(Unit) }.take(2).toList()
+            }
+        }
+        firstSeen.await()
+        repo.insert(entry("Google"))
+        val result = emissions.await()
+        assertEquals(0, result[0].size)
+        assertEquals(listOf("Google"), result[1].map { it.service })
+    }
+
+    // ---- locked: fail fast with VaultLockedException ---------------------------------------------
+
+    @Test fun everyCallThrowsVaultLockedWhenNeverOpened() = runBlocking {
+        val closedRepo = EntryRepository(VaultDatabaseHolder(opener = { DbFactory.open(context, it, name = null) }))
+        assertLocked { closedRepo.observeEntries() }
+        assertLocked { closedRepo.getById(1) }
+        assertLocked { closedRepo.insert(entry("X")) }
+        assertLocked { closedRepo.update(1, entry("X")) }
+        assertLocked { closedRepo.delete(1) }
+    }
+
+    @Test fun everyCallThrowsVaultLockedAfterLock() = runBlocking {
+        val id = repo.insert(entry("Google"))
+        holder.close()
+        assertFalse(holder.isOpen)
+        assertLocked { repo.observeEntries() }
+        assertLocked { repo.getById(id) }
+        assertLocked { repo.insert(entry("X")) }
+        assertLocked { repo.update(id, entry("X")) }
+        assertLocked { repo.delete(id) }
+    }
+
+    @Test fun activeCollectionFailsWithVaultLockedWhenTheVaultLocks() = runBlocking {
+        val firstSeen = CompletableDeferred<Unit>()
+        val collector = async(Dispatchers.Default) {
+            runCatching {
+                withTimeout(10_000) { repo.observeEntries().collect { firstSeen.complete(Unit) } }
+            }.exceptionOrNull()
+        }
+        firstSeen.await()
+        holder.close()
+        val error = collector.await()
+        assertTrue("got $error", error is VaultLockedException)
+    }
+
+    @Test fun holderOpenDoesNotWipeCallersDek() = runBlocking {
+        assertFalse(dek.isWiped)
+        assertEquals(32, dek.bytes().size)
+    }
+}
