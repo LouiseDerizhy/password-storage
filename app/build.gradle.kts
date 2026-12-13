@@ -55,6 +55,16 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
+    // Non-secret key material storage (salts, Argon2 params, wrapped DEKs).
+    implementation(libs.androidx.datastore.preferences)
+    // Argon2id for PIN key derivation. It only uses androidx.annotation.@Keep from appcompat,
+    // so appcompat is excluded to keep the dependency surface small.
+    implementation(libs.argon2kt) {
+        exclude(group = "androidx.appcompat")
+    }
+
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.core)
 }
