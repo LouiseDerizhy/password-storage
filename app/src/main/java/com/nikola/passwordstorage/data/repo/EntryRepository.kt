@@ -21,14 +21,14 @@ import kotlinx.coroutines.flow.map
 public class EntryRepository(
     private val holder: VaultDatabaseHolder,
     private val clock: () -> Long = System::currentTimeMillis,
-) {
+) : EntryStore {
 
     /**
      * All entries: service A→Z ignoring case, then most recently updated first. Throws immediately
      * if locked; an active collection fails with [VaultLockedException] when the vault locks.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
-    public fun observeEntries(): Flow<List<Entry>> {
+    override fun observeEntries(): Flow<List<Entry>> {
         holder.requireOpen()
         return holder.database.flatMapLatest { db ->
             db?.entryDao()?.observeAll()?.map { rows -> rows.map(EntryEntity::toDomain) }
@@ -36,10 +36,10 @@ public class EntryRepository(
         }
     }
 
-    public suspend fun getById(id: Long): Entry? = withDao { it.getById(id)?.toDomain() }
+    override suspend fun getById(id: Long): Entry? = withDao { it.getById(id)?.toDomain() }
 
     /** Inserts a new entry; createdAt = updatedAt = now. Returns the new id. */
-    public suspend fun insert(entry: ValidatedEntry): Long = withDao { dao ->
+    override suspend fun insert(entry: ValidatedEntry): Long = withDao { dao ->
         val now = clock()
         dao.insert(
             EntryEntity(
@@ -55,7 +55,7 @@ public class EntryRepository(
     }
 
     /** Replaces the content of entry [id] and bumps updatedAt. Returns false if it does not exist. */
-    public suspend fun update(id: Long, entry: ValidatedEntry): Boolean = withDao { dao ->
+    override suspend fun update(id: Long, entry: ValidatedEntry): Boolean = withDao { dao ->
         dao.update(
             id = id,
             service = entry.service,
@@ -68,7 +68,7 @@ public class EntryRepository(
     }
 
     /** Permanently deletes entry [id]. Returns false if it did not exist. */
-    public suspend fun delete(id: Long): Boolean = withDao { it.deleteById(id) == 1 }
+    override suspend fun delete(id: Long): Boolean = withDao { it.deleteById(id) == 1 }
 
     /** Runs [block] on the open DB; a DB closed mid-call (lock race) surfaces as VaultLockedException. */
     private suspend fun <T> withDao(block: suspend (EntryDao) -> T): T {

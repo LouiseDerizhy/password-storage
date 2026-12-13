@@ -21,11 +21,17 @@ import java.util.UUID
  * event that we did not cause was seen since our copy. If the process is killed before the timer
  * fires, the clip is not cleared (Android 13+ also clears it after ~1 h).
  */
+/** Copies a secret to the clipboard, marked sensitive and auto-cleared. Implemented by [ClipboardGuard]. */
+public interface SensitiveClipboard {
+    /** Main thread only. */
+    public fun copySensitive(label: String, text: CharSequence)
+}
+
 public class ClipboardGuard(
     context: Context,
     private val scope: CoroutineScope,
     private val clearAfterMillis: Long = CLEAR_AFTER_MILLIS,
-) {
+) : SensitiveClipboard {
     private val clipboard: ClipboardManager =
         checkNotNull(context.getSystemService(ClipboardManager::class.java))
 
@@ -42,7 +48,7 @@ public class ClipboardGuard(
 
     /** Copies [text] as a sensitive clip and schedules the auto-clear. [scope] must use the main dispatcher. */
     @MainThread
-    public fun copySensitive(label: String, text: CharSequence) {
+    override fun copySensitive(label: String, text: CharSequence) {
         val token = UUID.randomUUID().toString()
         val clip = ClipData.newPlainText(label, text).apply {
             description.extras = PersistableBundle().apply {

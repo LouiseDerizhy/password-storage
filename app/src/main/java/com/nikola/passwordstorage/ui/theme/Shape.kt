@@ -35,6 +35,7 @@ public object Dimens {
     public val PinShakeOffset: Dp = 12.dp
     public val SectionGap: Dp = 32.dp
     public val MessageMinHeight: Dp = 48.dp
+    public val ScreenTransitionSlide: Dp = 8.dp
 }
 
 /** ui-design.md motion: subtle, 150–250 ms. */

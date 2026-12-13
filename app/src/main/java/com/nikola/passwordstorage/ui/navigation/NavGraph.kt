@@ -1,42 +1,43 @@
 package com.nikola.passwordstorage.ui.navigation
 
-import androidx.annotation.StringRes
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.tooling.preview.PreviewFontScale
-import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.nikola.passwordstorage.R
 import com.nikola.passwordstorage.core.security.LockState
+import com.nikola.passwordstorage.ui.detail.EntryDetailRoute
+import com.nikola.passwordstorage.ui.edit.EditEntryRoute
+import com.nikola.passwordstorage.ui.edit.EditEntryViewModel
+import com.nikola.passwordstorage.ui.list.VaultListRoute
 import com.nikola.passwordstorage.ui.lock.LockRoute
 import com.nikola.passwordstorage.ui.setup.SetupPinRoute
 import com.nikola.passwordstorage.ui.theme.Dimens
-import com.nikola.passwordstorage.ui.theme.PasswordStorageTheme
+import com.nikola.passwordstorage.ui.theme.Motion
 
 /**
  * App root. The lock state decides where the user may be (see [guardNavigation]): whenever it
  * changes, the app force-navigates and clears the back stack, so Back can never return to a vault
- * screen after locking. List/detail/edit are placeholders until their UI steps.
+ * screen after locking.
  */
 @Composable
 public fun PasswordStorageApp(lockState: LockState) {
@@ -51,7 +52,18 @@ public fun PasswordStorageApp(lockState: LockState) {
         enforceGuard(navController, lockState)
     }
 
-    NavHost(navController = navController, startDestination = startRoute) {
+    val slide = with(LocalDensity.current) { Dimens.ScreenTransitionSlide.roundToPx() }
+    val spec = tween<Float>(Motion.SHORT_MILLIS, easing = FastOutSlowInEasing)
+    val slideSpec = tween<IntOffset>(Motion.SHORT_MILLIS, easing = FastOutSlowInEasing)
+    NavHost(
+        navController = navController,
+        startDestination = startRoute,
+        // ui-design.md: fade + 8dp slide, 150–250 ms, no springs.
+        enterTransition = { fadeIn(spec) + slideInHorizontally(slideSpec) { slide } },
+        exitTransition = { fadeOut(spec) },
+        popEnterTransition = { fadeIn(spec) },
+        popExitTransition = { fadeOut(spec) + slideOutHorizontally(slideSpec) { slide } },
+    ) {
         composable(Routes.SETUP) {
             SetupPinRoute(
                 onFinished = {
@@ -63,23 +75,56 @@ public fun PasswordStorageApp(lockState: LockState) {
             )
         }
         composable(Routes.LOCK) { LockRoute() }
-        composable(Routes.LIST) {
-            VaultGuard(lockState) { PlaceholderScreen(R.string.placeholder_list) }
+        composable(Routes.LIST) { entry ->
+            VaultGuard(lockState) {
+                val deleted by entry.savedStateHandle.getStateFlow(KEY_DELETED, false).collectAsStateWithLifecycle()
+                VaultListRoute(
+                    onOpenEntry = { id -> navController.navigate(Routes.detail(id)) { launchSingleTop = true } },
+                    onAddEntry = { navController.navigate(Routes.edit()) { launchSingleTop = true } },
+                    showDeleted = deleted,
+                    onDeletedShown = { entry.savedStateHandle[KEY_DELETED] = false },
+                )
+            }
         }
         composable(
             Routes.DETAIL,
             arguments = listOf(navArgument("id") { type = NavType.LongType }),
-        ) {
-            VaultGuard(lockState) { PlaceholderScreen(R.string.placeholder_detail) }
+        ) { entry ->
+            VaultGuard(lockState) {
+                val id = entry.arguments?.getLong("id") ?: return@VaultGuard
+                VaultDetailDestination(navController, id)
+            }
         }
         composable(
             Routes.EDIT,
-            arguments = listOf(navArgument("id") { type = NavType.LongType; defaultValue = -1L }),
-        ) {
-            VaultGuard(lockState) { PlaceholderScreen(R.string.placeholder_edit) }
+            arguments = listOf(
+                navArgument("id") { type = NavType.LongType; defaultValue = EditEntryViewModel.NEW_ENTRY_ID },
+            ),
+        ) { entry ->
+            VaultGuard(lockState) {
+                val id = entry.arguments?.getLong("id") ?: EditEntryViewModel.NEW_ENTRY_ID
+                EditEntryRoute(entryId = id, onDone = { navController.popBackStack() })
+            }
         }
     }
 }
+
+@Composable
+private fun VaultDetailDestination(navController: NavHostController, id: Long) {
+    EntryDetailRoute(
+        entryId = id,
+        onBack = { navController.popBackStack() },
+        onEdit = { navController.navigate(Routes.edit(it)) { launchSingleTop = true } },
+        onDeleted = {
+            // Tell the list to show "Deleted", then return to it.
+            navController.getBackStackEntry(Routes.LIST).savedStateHandle[KEY_DELETED] = true
+            navController.popBackStack(Routes.LIST, inclusive = false)
+        },
+    )
+}
+
+/** SavedStateHandle key on the LIST entry: an entry was just deleted. */
+private const val KEY_DELETED = "deleted"
 
 private fun enforceGuard(navController: NavHostController, lockState: LockState) {
     val target = guardNavigation(lockState, navController.currentDestination?.route) ?: return
@@ -96,46 +141,5 @@ private fun VaultGuard(lockState: LockState, content: @Composable () -> Unit) {
         content()
     } else {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
-    }
-}
-
-@Composable
-private fun PlaceholderScreen(@StringRes subtitle: Int) {
-    Scaffold(containerColor = MaterialTheme.colorScheme.background) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = Dimens.ScreenPaddingH),
-            contentAlignment = Alignment.Center,
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(Dimens.Grid * 2),
-            ) {
-                Text(
-                    text = stringResource(R.string.app_name),
-                    style = MaterialTheme.typography.displaySmall,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    textAlign = TextAlign.Center,
-                )
-                Text(
-                    text = stringResource(subtitle),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
-            }
-        }
-    }
-}
-
-@PreviewLightDark
-@PreviewFontScale
-@Preview(name = "Font scale 2.0", fontScale = 2f)
-@Composable
-private fun PlaceholderScreenPreview() {
-    PasswordStorageTheme {
-        PlaceholderScreen(R.string.placeholder_list)
     }
 }
