@@ -40,9 +40,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nikola.passwordstorage.App
 import com.nikola.passwordstorage.R
 import com.nikola.passwordstorage.ui.components.BackIconButton
-import com.nikola.passwordstorage.ui.components.BiometricRequest
 import com.nikola.passwordstorage.ui.components.VaultSnackbarHost
-import com.nikola.passwordstorage.ui.components.rememberBiometricLauncher
 import com.nikola.passwordstorage.ui.components.vaultSwitchColors
 import com.nikola.passwordstorage.ui.components.vaultTopAppBarColors
 import com.nikola.passwordstorage.ui.export.ExportOutcomeSnackbar
@@ -54,6 +52,8 @@ import kotlinx.coroutines.launch
 /**
  * @param showPinChanged true when Change PIN just succeeded; "PIN changed" is shown once, then
  * [onPinChangedShown] clears the flag.
+ * @param showBiometricEnabled true when the PIN screen just turned biometric unlock on; Settings
+ * re-reads its state and announces it once, then [onBiometricEnabledShown] clears the flag.
  */
 @Composable
 internal fun SettingsRoute(
@@ -61,8 +61,11 @@ internal fun SettingsRoute(
     onChangePin: () -> Unit,
     onExport: () -> Unit,
     onImport: () -> Unit,
+    onEnableBiometric: () -> Unit,
     showPinChanged: Boolean,
     onPinChangedShown: () -> Unit,
+    showBiometricEnabled: Boolean,
+    onBiometricEnabledShown: () -> Unit,
 ) {
     val context = LocalContext.current
     val container = (context.applicationContext as App).container
@@ -74,11 +77,15 @@ internal fun SettingsRoute(
     val state by vm.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
 
-    val enrollTitle = stringResource(R.string.biometric_enroll_title)
-    val cancel = stringResource(R.string.biometric_cancel)
-    val showPrompt = rememberBiometricLauncher(vm::onBiometricOutcome)
-    LaunchedEffect(vm) {
-        vm.biometricRequests.collect { cipher -> showPrompt(BiometricRequest(cipher, enrollTitle, cancel)) }
+    // Turning biometric unlock on needs the app PIN first: that happens on its own screen.
+    val currentOnEnableBiometric by rememberUpdatedState(onEnableBiometric)
+    LaunchedEffect(vm) { vm.enableRequests.collect { currentOnEnableBiometric() } }
+    val currentOnBiometricEnabledShown by rememberUpdatedState(onBiometricEnabledShown)
+    LaunchedEffect(showBiometricEnabled) {
+        if (showBiometricEnabled) {
+            vm.onEvent(SettingsEvent.BiometricEnabledElsewhere)
+            currentOnBiometricEnabledShown()
+        }
     }
 
     val texts = SettingsMessageTexts(

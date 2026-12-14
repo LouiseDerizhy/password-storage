@@ -6,11 +6,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.nikola.passwordstorage.AppContainer
-import com.nikola.passwordstorage.core.crypto.BiometricCipherResult
 import com.nikola.passwordstorage.core.crypto.BiometricKeys
 import com.nikola.passwordstorage.core.security.LockStateManager
-import com.nikola.passwordstorage.ui.components.BiometricOutcome
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,8 +16,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.security.GeneralSecurityException
-import javax.crypto.Cipher
 
 public data class SettingsUiState(
     /** Shown when the device has strong biometrics, or when it is on (so it can be turned off). */
@@ -31,7 +26,12 @@ public data class SettingsUiState(
 
 public sealed interface SettingsEvent {
     public data object LockNow : SettingsEvent
+
+    /** On → off directly. Off → on goes through the PIN screen ([SettingsViewModel.enableRequests]). */
     public data object ToggleBiometric : SettingsEvent
+
+    /** Biometric unlock was turned on by the PIN screen: re-read the state and announce it. */
+    public data object BiometricEnabledElsewhere : SettingsEvent
 }
 
 /** One-shot messages shown as a Snackbar. */
@@ -42,7 +42,13 @@ public sealed interface SettingsMessage {
     public data class BiometricError(val text: String) : SettingsMessage
 }
 
-/** v2-features.md §0: biometric toggle and Lock now. Change PIN is a separate screen. */
+/**
+ * v2-features.md §0: biometric toggle and Lock now. Change PIN is a separate screen.
+ *
+ * Turning biometric unlock ON is not done here: it needs the app PIN first (EnableBiometric screen),
+ * so someone holding the unlocked phone cannot add a biometric path and use it to pass the export
+ * re-authentication. Turning it OFF only removes access and stays a single tap.
+ */
 public class SettingsViewModel internal constructor(
     private val lockState: LockStateManager,
     private val biometricKeys: BiometricKeys,
@@ -55,8 +61,10 @@ public class SettingsViewModel internal constructor(
     private val _messages = Channel<SettingsMessage>(Channel.BUFFERED)
     public val messages: Flow<SettingsMessage> = _messages.receiveAsFlow()
 
-    private val _biometricRequests = Channel<Cipher>(Channel.BUFFERED)
-    public val biometricRequests: Flow<Cipher> = _biometricRequests.receiveAsFlow()
+    private val _enableRequests = Channel<Unit>(Channel.CONFLATED)
+
+    /** Emits when the user asked to turn biometric unlock on: the Route opens the PIN screen. */
+    public val enableRequests: Flow<Unit> = _enableRequests.receiveAsFlow()
 
     init {
         viewModelScope.launch { refreshBiometric() }
@@ -66,57 +74,29 @@ public class SettingsViewModel internal constructor(
         when (event) {
             SettingsEvent.LockNow -> lockState.lock()
             SettingsEvent.ToggleBiometric -> toggleBiometric()
-        }
-    }
-
-    public fun onBiometricOutcome(outcome: BiometricOutcome) {
-        viewModelScope.launch {
-            when (outcome) {
-                is BiometricOutcome.Success -> try {
-                    lockState.enableBiometric(outcome.cipher)
-                    _state.update { it.copy(biometricBusy = false, biometricEnabled = true) }
-                    _messages.send(SettingsMessage.BiometricEnabled)
-                } catch (e: GeneralSecurityException) {
-                    enrollmentFailed(SettingsMessage.BiometricError(e.message.orEmpty()))
-                } catch (e: IllegalStateException) {
-                    // Includes VaultLockedException: locked meanwhile; the nav guard takes over.
-                    enrollmentFailed(null)
-                }
-                BiometricOutcome.Cancelled -> enrollmentFailed(null)
-                is BiometricOutcome.Error -> enrollmentFailed(SettingsMessage.BiometricError(outcome.message))
+            SettingsEvent.BiometricEnabledElsewhere -> viewModelScope.launch {
+                refreshBiometric()
+                if (_state.value.biometricEnabled) _messages.send(SettingsMessage.BiometricEnabled)
             }
         }
     }
 
     private fun toggleBiometric() {
         if (_state.value.biometricBusy) return
+        if (!_state.value.biometricEnabled) {
+            _enableRequests.trySend(Unit)
+            return
+        }
         _state.update { it.copy(biometricBusy = true) }
         viewModelScope.launch {
-            if (_state.value.biometricEnabled) {
+            try {
                 biometricKeys.disableBiometric()
-                _state.update { it.copy(biometricBusy = false, biometricEnabled = false) }
-                refreshBiometric()
-                _messages.send(SettingsMessage.BiometricDisabled)
-                return@launch
+            } finally {
+                _state.update { it.copy(biometricBusy = false) }
             }
-            when (val r = biometricKeys.biometricEnrollmentCipher()) {
-                is BiometricCipherResult.Ready -> _biometricRequests.send(r.cipher)
-                else -> enrollmentFailed(SettingsMessage.BiometricUnavailable)
-            }
+            refreshBiometric()
+            _messages.send(SettingsMessage.BiometricDisabled)
         }
-    }
-
-    /** Removes a half-created bio key (no wrapped DEK yet) and reports [message] if any. */
-    private suspend fun enrollmentFailed(message: SettingsMessage?) {
-        try {
-            biometricKeys.disableBiometric()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            // Best effort: an unusable leftover key is harmless and replaced on the next enrollment.
-        }
-        _state.update { it.copy(biometricBusy = false, biometricEnabled = false) }
-        message?.let { _messages.send(it) }
     }
 
     private suspend fun refreshBiometric() {

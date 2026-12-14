@@ -27,6 +27,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.nikola.passwordstorage.App
 import com.nikola.passwordstorage.core.security.LockState
+import com.nikola.passwordstorage.ui.biometric.EnableBiometricRoute
 import com.nikola.passwordstorage.ui.changepin.ChangePinRoute
 import com.nikola.passwordstorage.ui.detail.EntryDetailRoute
 import com.nikola.passwordstorage.ui.edit.EditEntryRoute
@@ -129,13 +130,18 @@ public fun PasswordStorageApp(lockState: LockState) {
         composable(Routes.SETTINGS) { entry ->
             VaultGuard(lockState) {
                 val pinChanged by entry.savedStateHandle.getStateFlow(KEY_PIN_CHANGED, false).collectAsStateWithLifecycle()
+                val biometricEnabled by entry.savedStateHandle.getStateFlow(KEY_BIOMETRIC_ENABLED, false)
+                    .collectAsStateWithLifecycle()
                 SettingsRoute(
                     onBack = { navController.popBackStack() },
                     onChangePin = { navController.navigate(Routes.CHANGE_PIN) { launchSingleTop = true } },
                     onExport = { navController.navigate(Routes.EXPORT) { launchSingleTop = true } },
                     onImport = importHandoff::requestPick,
+                    onEnableBiometric = { navController.navigate(Routes.ENABLE_BIOMETRIC) { launchSingleTop = true } },
                     showPinChanged = pinChanged,
                     onPinChangedShown = { entry.savedStateHandle[KEY_PIN_CHANGED] = false },
+                    showBiometricEnabled = biometricEnabled,
+                    onBiometricEnabledShown = { entry.savedStateHandle[KEY_BIOMETRIC_ENABLED] = false },
                 )
             }
         }
@@ -157,6 +163,18 @@ public fun PasswordStorageApp(lockState: LockState) {
                     onBack = { navController.popBackStack() },
                     // The file was written (or failed): Settings shows the result.
                     onDone = { navController.popBackStack(Routes.SETTINGS, inclusive = false) },
+                )
+            }
+        }
+        composable(Routes.ENABLE_BIOMETRIC) {
+            VaultGuard(lockState) {
+                EnableBiometricRoute(
+                    onBack = { navController.popBackStack() },
+                    onDone = {
+                        // Tell Settings to refresh and show "Biometric unlock turned on", then return to it.
+                        navController.getBackStackEntry(Routes.SETTINGS).savedStateHandle[KEY_BIOMETRIC_ENABLED] = true
+                        navController.popBackStack(Routes.SETTINGS, inclusive = false)
+                    },
                 )
             }
         }
@@ -195,6 +213,9 @@ private const val KEY_DELETED = "deleted"
 /** SavedStateHandle key on the LIST entry: how many entries an import just wrote. */
 private const val KEY_IMPORTED = "imported"
 private const val NONE_IMPORTED = -1
+
+/** SavedStateHandle key on the SETTINGS entry: biometric unlock was just turned on (after the PIN). */
+private const val KEY_BIOMETRIC_ENABLED = "biometric_enabled"
 
 /** SavedStateHandle key on the SETTINGS entry: the PIN was just changed. */
 private const val KEY_PIN_CHANGED = "pin_changed"

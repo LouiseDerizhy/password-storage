@@ -12,9 +12,10 @@ internal object Routes {
     const val CHANGE_PIN: String = "settings/change-pin"
     const val EXPORT: String = "settings/export"
     const val IMPORT: String = "settings/import"
+    const val ENABLE_BIOMETRIC: String = "settings/enable-biometric"
 
     /** Screens that need an unlocked vault. Reachable only while unlocked. */
-    val VAULT_ROUTES: Set<String> = setOf(LIST, DETAIL, EDIT, SETTINGS, CHANGE_PIN, EXPORT, IMPORT)
+    val VAULT_ROUTES: Set<String> = setOf(LIST, DETAIL, EDIT, SETTINGS, CHANGE_PIN, EXPORT, IMPORT, ENABLE_BIOMETRIC)
 
     fun detail(id: Long): String = "entry/$id"
     fun edit(id: Long? = null): String = if (id == null) "edit" else "edit?id=$id"

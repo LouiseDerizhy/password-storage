@@ -106,9 +106,13 @@ internal class FakeBiometricKeys(
 ) : BiometricKeys {
     var disableCalls = 0
     var unlockCipherCalls = 0
+    var enrollmentCipherCalls = 0
 
     override suspend fun isBiometricEnabled() = enabled
-    override suspend fun biometricEnrollmentCipher() = enrollmentCipher
+    override suspend fun biometricEnrollmentCipher(): BiometricCipherResult {
+        enrollmentCipherCalls++
+        return enrollmentCipher
+    }
     override suspend fun biometricUnlockCipher(): BiometricCipherResult {
         unlockCipherCalls++
         return unlockCipher

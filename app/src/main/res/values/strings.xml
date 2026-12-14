@@ -81,6 +81,9 @@
     <string name="settings_biometric_enabled">Biometric unlock turned on</string>
     <string name="settings_biometric_disabled">Biometric unlock turned off</string>
     <string name="settings_pin_changed">PIN changed</string>
+    <string name="enable_biometric_title">Confirm it\'s you</string>
+    <string name="enable_biometric_body">Enter your PIN to turn on biometric unlock.</string>
+    <string name="enable_biometric_enrolling">Confirm with your fingerprint or face.</string>
 
     <!-- Change PIN (v2-features.md §1) -->
     <string name="change_pin_title">Change PIN</string>
