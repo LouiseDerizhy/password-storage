@@ -40,7 +40,7 @@ import com.nikola.passwordstorage.ui.theme.MonoBody
 import com.nikola.passwordstorage.ui.theme.PasswordStorageTheme
 
 /** Which keyboard and behaviour a [VaultTextField] gets. */
-public enum class VaultFieldKind { Text, Email, Phone, Password }
+public enum class VaultFieldKind { Text, Email, Phone, Password, Pin }
 
 /**
  * Outlined, surfaceHigh-filled field with its label ABOVE (not floating) and the error in danger
@@ -63,7 +63,12 @@ public fun VaultTextField(
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     onFocusLost: () -> Unit = {},
 ) {
-    val isPassword = kind == VaultFieldKind.Password
+    val secret = when (kind) {
+        VaultFieldKind.Password -> SecretKind.PASSWORD
+        VaultFieldKind.Pin -> SecretKind.PIN
+        else -> null
+    }
+    val isPassword = secret != null
     var revealed by rememberSaveable { mutableStateOf(false) }
     var hadFocus by remember { mutableStateOf(false) }
     val errorText = error
@@ -97,7 +102,7 @@ public fun VaultTextField(
                 visualTransformation = if (isPassword && !revealed) PasswordVisualTransformation() else VisualTransformation.None,
                 keyboardOptions = keyboardOptionsFor(kind, imeAction),
                 keyboardActions = keyboardActions,
-                trailingIcon = if (isPassword) {
+                trailingIcon = if (secret != null) {
                     {
                         IconButton(onClick = { revealed = !revealed }) {
                             Icon(
@@ -105,7 +110,7 @@ public fun VaultTextField(
                                     if (revealed) R.drawable.ic_visibility_off_outlined else R.drawable.ic_visibility_outlined,
                                 ),
                                 contentDescription = stringResource(
-                                    if (revealed) R.string.detail_hide_password else R.string.detail_show_password,
+                                    if (revealed) secret.hideRes() else secret.showRes(),
                                 ),
                             )
                         }
@@ -134,6 +139,11 @@ private fun keyboardOptionsFor(kind: VaultFieldKind, imeAction: ImeAction): Keyb
         capitalization = KeyboardCapitalization.None,
         autoCorrectEnabled = false,
         keyboardType = KeyboardType.Password,
+        imeAction = imeAction,
+    )
+    VaultFieldKind.Pin -> KeyboardOptions(
+        autoCorrectEnabled = false,
+        keyboardType = KeyboardType.NumberPassword,
         imeAction = imeAction,
     )
 }

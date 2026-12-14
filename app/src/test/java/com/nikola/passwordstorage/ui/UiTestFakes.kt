@@ -196,7 +196,7 @@ internal class FakeEntryStore(initial: List<Entry> = emptyList()) : EntryStore {
         checkWritable()
         val base = if (replaceAll) 0 else (entries.value.maxOfOrNull { it.sortOrder + 1 } ?: 0)
         val added = rows.mapIndexed { i, r ->
-            Entry(nextId++, r.entry.service, r.entry.username, r.entry.email, r.entry.phone, r.entry.password, r.createdAt, r.updatedAt, base + i)
+            Entry(nextId++, r.entry.service, r.entry.username, r.entry.email, r.entry.phone, r.entry.password, r.createdAt, r.updatedAt, base + i, r.entry.pin)
         }
         entries.value = (if (replaceAll) emptyList() else entries.value) + added
     }
@@ -219,7 +219,7 @@ internal class FakeEntryStore(initial: List<Entry> = emptyList()) : EntryStore {
         val id = nextId++
         now++
         val last = entries.value.maxOfOrNull { it.sortOrder + 1 } ?: 0
-        entries.value += Entry(id, entry.service, entry.username, entry.email, entry.phone, entry.password, now, now, last)
+        entries.value += Entry(id, entry.service, entry.username, entry.email, entry.phone, entry.password, now, now, last, entry.pin)
         return id
     }
 
@@ -231,7 +231,7 @@ internal class FakeEntryStore(initial: List<Entry> = emptyList()) : EntryStore {
         entries.value = entries.value.map {
             if (it.id != id) it else old.copy(
                 service = entry.service, username = entry.username, email = entry.email,
-                phone = entry.phone, password = entry.password, updatedAt = now,
+                phone = entry.phone, password = entry.password, pin = entry.pin, updatedAt = now,
             )
         }
         return true
@@ -263,9 +263,10 @@ internal fun entry(
     username: String? = null,
     email: String? = null,
     phone: String? = null,
-    password: String = "pw-$id",
+    password: String? = "pw-$id",
     updatedAt: Long = 0,
-) = Entry(id, service, username, email, phone, password, createdAt = 0, updatedAt = updatedAt)
+    pin: String? = null,
+) = Entry(id, service, username, email, phone, password, createdAt = 0, updatedAt = updatedAt, pin = pin)
 
 /** In-memory Preferences DataStore (the file-backed one is flaky on Windows JVMs). */
 internal class MemoryDataStore : DataStore<Preferences> {

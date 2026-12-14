@@ -123,6 +123,61 @@ class EntryDetailViewModelTest {
         assertEquals(listOf<EntryDetailEffect>(EntryDetailEffect.Gone), effects)
     }
 
+    // ---- PIN (v3-features.md §1) ------------------------------------------------------------------
+
+    @Test fun `PIN row is hidden when the entry has no PIN`() = runTest(dispatcher) {
+        start()
+        assertFalse(vm.state.value.hasPin)
+        assertTrue(vm.state.value.hasPassword)
+        assertNull(vm.state.value.revealedPin)
+    }
+
+    @Test fun `PIN-only entry hides the password row and masks the PIN`() = runTest(dispatcher) {
+        store.insert(ValidatedEntry("Card", "c", null, null, password = null, pin = "0042"))
+        start(store.all.last().id)
+        with(vm.state.value) {
+            assertFalse(hasPassword)
+            assertTrue(hasPin)
+            assertTrue(pinMasked)
+            assertNull(revealedPin)
+            assertFalse(toString().contains("0042"))
+        }
+    }
+
+    @Test fun `password and PIN reveal independently`() = runTest(dispatcher) {
+        store.insert(ValidatedEntry("Bank", "me", null, null, password = "pw-both", pin = "0042"))
+        start(store.all.last().id)
+        vm.onEvent(EntryDetailEvent.TogglePinReveal)
+        assertEquals("0042", vm.state.value.revealedPin) // leading zeros kept
+        assertNull(vm.state.value.revealedPassword)
+        vm.onEvent(EntryDetailEvent.ToggleReveal)
+        assertEquals("pw-both", vm.state.value.revealedPassword)
+        vm.onEvent(EntryDetailEvent.TogglePinReveal)
+        assertNull(vm.state.value.revealedPin)
+        assertEquals("pw-both", vm.state.value.revealedPassword)
+        assertFalse(vm.state.value.toString().contains("0042"))
+    }
+
+    @Test fun `leaving the screen masks both again`() = runTest(dispatcher) {
+        store.insert(ValidatedEntry("Bank", "me", null, null, password = "pw-both", pin = "0042"))
+        start(store.all.last().id)
+        vm.onEvent(EntryDetailEvent.ToggleReveal)
+        vm.onEvent(EntryDetailEvent.TogglePinReveal)
+        vm.onEvent(EntryDetailEvent.ScreenHidden)
+        assertNull(vm.state.value.revealedPassword)
+        assertNull(vm.state.value.revealedPin)
+    }
+
+    @Test fun `copying the PIN goes through the sensitive clipboard and reports Copied`() = runTest(dispatcher) {
+        store.insert(ValidatedEntry("Card", "c", null, null, password = null, pin = "0042"))
+        start(store.all.last().id)
+        vm.onEvent(EntryDetailEvent.Copy(DetailField.PIN))
+        vm.onEvent(EntryDetailEvent.Copy(DetailField.PASSWORD)) // none: nothing copied
+        runCurrent()
+        assertEquals(listOf("0042"), clipboard.copies)
+        assertEquals(listOf<EntryDetailEffect>(EntryDetailEffect.Copied), effects)
+    }
+
     @Test fun `unknown id leaves`() = runTest(dispatcher) {
         start(99)
         assertEquals(listOf<EntryDetailEffect>(EntryDetailEffect.Gone), effects)

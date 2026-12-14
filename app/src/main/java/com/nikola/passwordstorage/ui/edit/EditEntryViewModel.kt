@@ -25,8 +25,8 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** The five editable inputs. */
-public enum class EditField { SERVICE, USERNAME, EMAIL, PHONE, PASSWORD }
+/** The six editable inputs. */
+public enum class EditField { SERVICE, USERNAME, EMAIL, PHONE, PASSWORD, PIN }
 
 public data class EditEntryUiState(
     val isNew: Boolean,
@@ -57,12 +57,13 @@ public sealed interface EditEntryEffect {
     public data object SaveFailed : EditEntryEffect
 }
 
-internal val EMPTY_DRAFT = EntryDraft(service = "", username = "", email = "", phone = "", password = "")
+internal val EMPTY_DRAFT = EntryDraft(service = "", username = "", email = "", phone = "", password = "", pin = "")
 
 /**
  * Add ([entryId] == null) or edit. Validation per data-and-validation.md via [EntryValidator]:
  * - a field's error shows only after the user has left that field once (then it follows live);
- *   the identity message shows once any of username/email/phone has been left;
+ *   the identity message shows once any of username/email/phone has been left, and the
+ *   "password or PIN" message once either of those has been left;
  * - Save is enabled only when valid and, when editing, when the stored values would change;
  * - leaving with edits asks "Discard changes?".
  */
@@ -184,7 +185,7 @@ public class EditEntryViewModel internal constructor(
 
     public companion object {
         private val IDENTITY_FIELDS = setOf(EditField.USERNAME, EditField.EMAIL, EditField.PHONE)
-        private val SECRET_FIELDS = setOf(EditField.PASSWORD)
+        private val SECRET_FIELDS = setOf(EditField.PASSWORD, EditField.PIN)
 
         /** Route argument value meaning "add". */
         public const val NEW_ENTRY_ID: Long = -1L
@@ -203,6 +204,7 @@ private fun EditField.entryField(): EntryField = when (this) {
     EditField.EMAIL -> EntryField.EMAIL
     EditField.PHONE -> EntryField.PHONE
     EditField.PASSWORD -> EntryField.PASSWORD
+    EditField.PIN -> EntryField.PIN
 }
 
 private fun EntryDraft.with(field: EditField, value: String): EntryDraft = when (field) {
@@ -211,6 +213,7 @@ private fun EntryDraft.with(field: EditField, value: String): EntryDraft = when 
     EditField.EMAIL -> copy(email = value)
     EditField.PHONE -> copy(phone = value)
     EditField.PASSWORD -> copy(password = value) // never trimmed or changed
+    EditField.PIN -> copy(pin = value) // never trimmed or changed
 }
 
 private fun Entry.toDraft() = EntryDraft(

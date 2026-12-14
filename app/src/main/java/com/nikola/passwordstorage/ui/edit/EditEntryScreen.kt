@@ -124,14 +124,7 @@ public fun EditEntryScreen(
             Field(EditField.SERVICE, R.string.field_service, state.draft.service, errors[EntryField.SERVICE], onEvent)
 
             // The "at least one" message shows once, above the three identity fields.
-            errors[EntryField.IDENTITY]?.let { error ->
-                Text(
-                    text = stringResource(error.messageRes()),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                )
-            }
+            errors[EntryField.IDENTITY]?.let { error -> GroupError(error) }
             Field(EditField.USERNAME, R.string.field_username, state.draft.username, errors[EntryField.USERNAME], onEvent)
             Field(
                 EditField.EMAIL, R.string.field_email, state.draft.email, errors[EntryField.EMAIL], onEvent,
@@ -141,9 +134,16 @@ public fun EditEntryScreen(
                 EditField.PHONE, R.string.field_phone, state.draft.phone, errors[EntryField.PHONE], onEvent,
                 kind = VaultFieldKind.Phone,
             )
+
+            // The "password or PIN" message shows once, above the two secret fields.
+            errors[EntryField.SECRET]?.let { error -> GroupError(error) }
             Field(
-                EditField.PASSWORD, R.string.field_password, state.draft.password, errors[EntryField.PASSWORD] ?: errors[EntryField.SECRET], onEvent,
+                EditField.PASSWORD, R.string.field_password, state.draft.password, errors[EntryField.PASSWORD], onEvent,
                 kind = VaultFieldKind.Password,
+            )
+            Field(
+                EditField.PIN, R.string.field_pin, state.draft.pin, errors[EntryField.PIN], onEvent,
+                kind = VaultFieldKind.Pin,
                 imeAction = ImeAction.Done,
                 keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
             )
@@ -162,6 +162,17 @@ public fun EditEntryScreen(
             destructive = false,
         )
     }
+}
+
+/** A message shared by a group of fields, shown once above them and announced politely. */
+@Composable
+private fun GroupError(error: ValidationError) {
+    Text(
+        text = stringResource(error.messageRes()),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    )
 }
 
 @Composable
@@ -195,7 +206,7 @@ private fun ValidationError.messageRes(): Int = when (this) {
     ValidationError.USERNAME_TOO_LONG -> R.string.error_max_128
     ValidationError.EMAIL_INVALID -> R.string.error_email_invalid
     ValidationError.PHONE_INVALID -> R.string.error_phone_invalid
-    ValidationError.SECRET_REQUIRED -> R.string.error_password_required
+    ValidationError.SECRET_REQUIRED -> R.string.error_secret_required
     ValidationError.PASSWORD_TOO_LONG -> R.string.error_max_512
     ValidationError.PIN_INVALID -> R.string.error_pin_invalid
 }
@@ -223,6 +234,37 @@ private fun EditEntryErrorsPreview() {
                     EntryField.SERVICE to ValidationError.SERVICE_REQUIRED,
                     EntryField.EMAIL to ValidationError.EMAIL_INVALID,
                 ),
+            ),
+            onEvent = {},
+        )
+    }
+}
+
+@PreviewLightDark
+@Preview(name = "Secret errors, font scale 2.0", fontScale = 2f)
+@Composable
+private fun EditEntrySecretErrorsPreview() {
+    PasswordStorageTheme {
+        EditEntryScreen(
+            EditEntryUiState(
+                isNew = true,
+                draft = EntryDraft(service = "Bank card", username = "card", email = "", phone = "", password = "", pin = "12"),
+                visibleErrors = mapOf(EntryField.PIN to ValidationError.PIN_INVALID),
+            ),
+            onEvent = {},
+        )
+    }
+}
+
+@PreviewLightDark
+@Composable
+private fun EditEntrySecretRequiredPreview() {
+    PasswordStorageTheme {
+        EditEntryScreen(
+            EditEntryUiState(
+                isNew = true,
+                draft = EntryDraft(service = "Bank card", username = "card", email = "", phone = "", password = ""),
+                visibleErrors = mapOf(EntryField.SECRET to ValidationError.SECRET_REQUIRED),
             ),
             onEvent = {},
         )
