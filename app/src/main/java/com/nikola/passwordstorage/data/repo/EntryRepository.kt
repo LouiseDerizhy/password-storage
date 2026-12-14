@@ -4,6 +4,7 @@ import com.nikola.passwordstorage.data.db.EntryDao
 import com.nikola.passwordstorage.data.db.EntryEntity
 import com.nikola.passwordstorage.data.db.VaultDatabaseHolder
 import com.nikola.passwordstorage.domain.Entry
+import com.nikola.passwordstorage.domain.SortMode
 import com.nikola.passwordstorage.domain.ValidatedEntry
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -24,24 +25,30 @@ public class EntryRepository(
 ) : EntryStore {
 
     /**
-     * All entries: service A→Z ignoring case, then most recently updated first. Throws immediately
-     * if locked; an active collection fails with [VaultLockedException] when the vault locks.
+     * All entries in [mode]'s order. Throws immediately if locked; an active collection fails with
+     * [VaultLockedException] when the vault locks.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
-    override fun observeEntries(): Flow<List<Entry>> {
+    override fun observeEntries(mode: SortMode): Flow<List<Entry>> {
         holder.requireOpen()
         return holder.database.flatMapLatest { db ->
-            db?.entryDao()?.observeAll()?.map { rows -> rows.map(EntryEntity::toDomain) }
+            db?.entryDao()?.observe(mode)?.map { rows -> rows.map(EntryEntity::toDomain) }
                 ?: flow { throw VaultLockedException() }
         }
     }
 
+    private fun EntryDao.observe(mode: SortMode): Flow<List<EntryEntity>> = when (mode) {
+        SortMode.ALPHA_ASC -> observeAlphaAsc()
+        SortMode.ALPHA_DESC -> observeAlphaDesc()
+        SortMode.CUSTOM -> observeCustom()
+    }
+
     override suspend fun getById(id: Long): Entry? = withDao { it.getById(id)?.toDomain() }
 
-    /** Inserts a new entry; createdAt = updatedAt = now. Returns the new id. */
+    /** Inserts a new entry, last in Custom order; createdAt = updatedAt = now. Returns the new id. */
     override suspend fun insert(entry: ValidatedEntry): Long = withDao { dao ->
         val now = clock()
-        dao.insert(
+        dao.insertLast(
             EntryEntity(
                 service = entry.service,
                 username = entry.username,
@@ -70,6 +77,9 @@ public class EntryRepository(
     /** Permanently deletes entry [id]. Returns false if it did not exist. */
     override suspend fun delete(id: Long): Boolean = withDao { it.deleteById(id) == 1 }
 
+    /** Persists a drag-and-drop result in one transaction. Unknown ids are ignored. */
+    override suspend fun reorder(idsInOrder: List<Long>): Unit = withDao { it.reorder(idsInOrder) }
+
     /** Runs [block] on the open DB; a DB closed mid-call (lock race) surfaces as VaultLockedException. */
     private suspend fun <T> withDao(block: suspend (EntryDao) -> T): T {
         val dao = holder.requireOpen().entryDao()
@@ -90,4 +100,5 @@ internal fun EntryEntity.toDomain(): Entry = Entry(
     password = password,
     createdAt = createdAt,
     updatedAt = updatedAt,
+    sortOrder = sortOrder,
 )

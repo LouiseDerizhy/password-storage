@@ -113,4 +113,6 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.core)
+    // MigrationTestHelper for the schema-migration tests (v2-features.md §2). Test APK only.
+    androidTestImplementation(libs.androidx.room.testing)
 }

@@ -10,6 +10,7 @@ import com.nikola.passwordstorage.core.security.SensitiveClipboard
 import com.nikola.passwordstorage.data.repo.EntryStore
 import com.nikola.passwordstorage.data.repo.VaultLockedException
 import com.nikola.passwordstorage.domain.Entry
+import com.nikola.passwordstorage.domain.SortMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -82,7 +83,7 @@ public class EntryDetailViewModel internal constructor(
 
     init {
         viewModelScope.launch {
-            flow { emitAll(entries.observeEntries()) }
+            flow { emitAll(entries.observeEntries(SortMode.ALPHA_ASC)) } // order irrelevant: one entry is picked
                 .map { list -> list.firstOrNull { it.id == entryId } }
                 .catch { e -> if (e !is VaultLockedException) _effects.send(EntryDetailEffect.Gone) }
                 .collect { current ->

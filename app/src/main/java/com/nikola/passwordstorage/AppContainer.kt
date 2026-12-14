@@ -14,6 +14,7 @@ import com.nikola.passwordstorage.core.security.LockStateManager
 import com.nikola.passwordstorage.core.security.LockoutPolicy
 import com.nikola.passwordstorage.data.db.DbFactory
 import com.nikola.passwordstorage.data.db.VaultDatabaseHolder
+import com.nikola.passwordstorage.data.prefs.SortModeStore
 import com.nikola.passwordstorage.data.repo.EntryRepository
 import com.nikola.passwordstorage.data.repo.EntryStore
 import kotlinx.coroutines.CoroutineScope
@@ -22,6 +23,7 @@ import kotlinx.coroutines.SupervisorJob
 
 private val Context.vaultKeysDataStore by preferencesDataStore(name = "vault_keys")
 private val Context.securityStateDataStore by preferencesDataStore(name = "security_state")
+private val Context.appSettingsDataStore by preferencesDataStore(name = "app_settings")
 
 /** Manual DI root (no Hilt). Everything is created lazily, off the startup path. */
 public class AppContainer(context: Context) {
@@ -43,6 +45,9 @@ public class AppContainer(context: Context) {
     }
 
     public val entryRepository: EntryStore by lazy { EntryRepository(databaseHolder) }
+
+    /** List sort mode (non-secret setting). */
+    public val sortModeStore: SortModeStore by lazy { SortModeStore(appContext.appSettingsDataStore) }
 
     public val lockoutPolicy: LockoutPolicy by lazy {
         LockoutPolicy(

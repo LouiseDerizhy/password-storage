@@ -1,5 +1,6 @@
 package com.nikola.passwordstorage.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -18,6 +19,8 @@ internal data class EntryEntity(
     val password: String,
     val createdAt: Long,
     val updatedAt: Long,
+    /** Position in Custom order (schema v2). The default must match MIGRATION_1_2's DEFAULT 0. */
+    @ColumnInfo(defaultValue = "0") val sortOrder: Int = 0,
 ) {
     override fun toString(): String = "EntryEntity(id=$id, service=$service, <redacted>)"
 }

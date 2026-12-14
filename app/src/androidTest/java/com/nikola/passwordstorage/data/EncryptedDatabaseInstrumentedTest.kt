@@ -61,7 +61,7 @@ class EncryptedDatabaseInstrumentedTest {
         holder.open(dek)
         val repo = EntryRepository(holder)
         assertEquals("nikola", repo.getById(id)!!.username)
-        assertEquals(1, repo.observeEntries().first().size)
+        assertEquals(1, repo.observeEntries(com.nikola.passwordstorage.domain.SortMode.ALPHA_ASC).first().size)
         holder.close()
     }
 

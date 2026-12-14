@@ -17,6 +17,7 @@ import com.nikola.passwordstorage.core.security.VaultKeyAccess
 import com.nikola.passwordstorage.data.repo.EntryStore
 import com.nikola.passwordstorage.data.repo.VaultLockedException
 import com.nikola.passwordstorage.domain.Entry
+import com.nikola.passwordstorage.domain.SortMode
 import com.nikola.passwordstorage.domain.ValidatedEntry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -153,11 +154,30 @@ internal class FakeEntryStore(initial: List<Entry> = emptyList()) : EntryStore {
         if (failWrites) throw IllegalStateException("disk full")
     }
 
-    override fun observeEntries(): Flow<List<Entry>> {
+    val reorders = mutableListOf<List<Long>>()
+
+    override fun observeEntries(mode: SortMode): Flow<List<Entry>> {
         checkOpen()
         return entries.map { list ->
-            list.sortedWith(compareBy<Entry, String>(String.CASE_INSENSITIVE_ORDER) { it.service }.thenByDescending { it.updatedAt })
+            when (mode) {
+                SortMode.ALPHA_ASC -> list.sortedWith(
+                    compareBy<Entry, String>(String.CASE_INSENSITIVE_ORDER) { it.service }
+                        .thenByDescending { it.updatedAt }.thenBy { it.id },
+                )
+                SortMode.ALPHA_DESC -> list.sortedWith(
+                    compareByDescending<Entry, String>(String.CASE_INSENSITIVE_ORDER) { it.service }
+                        .thenByDescending { it.updatedAt }.thenBy { it.id },
+                )
+                SortMode.CUSTOM -> list.sortedWith(compareBy<Entry> { it.sortOrder }.thenBy { it.id })
+            }
         }
+    }
+
+    override suspend fun reorder(idsInOrder: List<Long>) {
+        checkWritable()
+        reorders += idsInOrder
+        val position = idsInOrder.withIndex().associate { (i, id) -> id to i }
+        entries.value = entries.value.map { e -> position[e.id]?.let { e.copy(sortOrder = it) } ?: e }
     }
 
     override suspend fun getById(id: Long): Entry? {
@@ -170,7 +190,8 @@ internal class FakeEntryStore(initial: List<Entry> = emptyList()) : EntryStore {
         inserted += entry
         val id = nextId++
         now++
-        entries.value += Entry(id, entry.service, entry.username, entry.email, entry.phone, entry.password, now, now)
+        val last = entries.value.maxOfOrNull { it.sortOrder + 1 } ?: 0
+        entries.value += Entry(id, entry.service, entry.username, entry.email, entry.phone, entry.password, now, now, last)
         return id
     }
 
