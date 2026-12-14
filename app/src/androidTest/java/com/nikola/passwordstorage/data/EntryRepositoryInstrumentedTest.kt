@@ -10,6 +10,7 @@ import com.nikola.passwordstorage.data.repo.VaultLockedException
 import com.nikola.passwordstorage.domain.Entry
 import com.nikola.passwordstorage.domain.EntryDraft
 import com.nikola.passwordstorage.domain.EntryValidator
+import com.nikola.passwordstorage.domain.SortMode
 import com.nikola.passwordstorage.domain.ValidatedEntry
 import com.nikola.passwordstorage.domain.ValidationResult
 import kotlinx.coroutines.CompletableDeferred
@@ -61,7 +62,7 @@ class EntryRepositoryInstrumentedTest {
         return repo.insert(e)
     }
 
-    private suspend fun list(): List<Entry> = repo.observeEntries().first()
+    private suspend fun list(mode: SortMode = SortMode.ALPHA_ASC): List<Entry> = repo.observeEntries(mode).first()
 
     private inline fun assertLocked(block: () -> Unit) {
         try {
@@ -170,7 +171,7 @@ class EntryRepositoryInstrumentedTest {
         val firstSeen = CompletableDeferred<Unit>()
         val emissions = async(Dispatchers.Default) {
             withTimeout(10_000) {
-                repo.observeEntries().onEach { firstSeen.complete(Unit) }.take(2).toList()
+                repo.observeEntries(SortMode.ALPHA_ASC).onEach { firstSeen.complete(Unit) }.take(2).toList()
             }
         }
         firstSeen.await()
@@ -184,7 +185,7 @@ class EntryRepositoryInstrumentedTest {
 
     @Test fun everyCallThrowsVaultLockedWhenNeverOpened() = runBlocking {
         val closedRepo = EntryRepository(VaultDatabaseHolder(opener = { DbFactory.open(context, it, name = null) }))
-        assertLocked { closedRepo.observeEntries() }
+        assertLocked { closedRepo.observeEntries(SortMode.CUSTOM) }
         assertLocked { closedRepo.getById(1) }
         assertLocked { closedRepo.insert(entry("X")) }
         assertLocked { closedRepo.update(1, entry("X")) }
@@ -195,18 +196,19 @@ class EntryRepositoryInstrumentedTest {
         val id = repo.insert(entry("Google"))
         holder.close()
         assertFalse(holder.isOpen)
-        assertLocked { repo.observeEntries() }
+        assertLocked { repo.observeEntries(SortMode.ALPHA_ASC) }
         assertLocked { repo.getById(id) }
         assertLocked { repo.insert(entry("X")) }
         assertLocked { repo.update(id, entry("X")) }
         assertLocked { repo.delete(id) }
+        assertLocked { repo.reorder(listOf(id)) }
     }
 
     @Test fun activeCollectionFailsWithVaultLockedWhenTheVaultLocks() = runBlocking {
         val firstSeen = CompletableDeferred<Unit>()
         val collector = async(Dispatchers.Default) {
             runCatching {
-                withTimeout(10_000) { repo.observeEntries().collect { firstSeen.complete(Unit) } }
+                withTimeout(10_000) { repo.observeEntries(SortMode.ALPHA_ASC).collect { firstSeen.complete(Unit) } }
             }.exceptionOrNull()
         }
         firstSeen.await()
@@ -218,5 +220,118 @@ class EntryRepositoryInstrumentedTest {
     @Test fun holderOpenDoesNotWipeCallersDek() = runBlocking {
         assertFalse(dek.isWiped)
         assertEquals(32, dek.bytes().size)
+    }
+
+    // ---- v2 §2: sort modes, sortOrder, reorder ----------------------------------------------------
+
+    private suspend fun seedForModes(): Map<String, Long> = mapOf(
+        "facebook" to insertAt(1, entry("facebook")),
+        "Google-older" to insertAt(2, entry("Google", "older")),
+        "apple" to insertAt(3, entry("apple")),
+        "google-newer" to insertAt(5, entry("google", "newer")),
+        "Instagram" to insertAt(4, entry("Instagram")),
+    )
+
+    @Test fun descendingModeIsReverseAlphabeticalStillNewestFirstWithinAName() = runBlocking {
+        seedForModes()
+        assertEquals(
+            listOf("Instagram" to "user", "google" to "newer", "Google" to "older", "facebook" to "user", "apple" to "user"),
+            list(SortMode.ALPHA_DESC).map { it.service to it.username },
+        )
+    }
+
+    @Test fun customModeFollowsInsertionOrderAndNewEntriesLandLast() = runBlocking {
+        val ids = seedForModes()
+        assertEquals(
+            listOf("facebook", "Google-older", "apple", "google-newer", "Instagram").map(ids::getValue),
+            list(SortMode.CUSTOM).map { it.id },
+        )
+        assertEquals(listOf(0, 1, 2, 3, 4), list(SortMode.CUSTOM).map { it.sortOrder })
+        val added = insertAt(6, entry("Aardvark")) // alphabetically first, but last in Custom
+        assertEquals(added, list(SortMode.CUSTOM).last().id)
+        assertEquals(added, list(SortMode.ALPHA_ASC).first().id)
+    }
+
+    @Test fun firstEntryInAnEmptyVaultGetsSortOrderZero() = runBlocking {
+        val id = insertAt(1, entry("Only"))
+        assertEquals(0, repo.getById(id)!!.sortOrder)
+    }
+
+    @Test fun newEntryAfterDeletesUsesMaxPlusOneAndGapsAreHarmless() = runBlocking {
+        val a = insertAt(1, entry("A"))
+        val b = insertAt(2, entry("B"))
+        val c = insertAt(3, entry("C"))
+        repo.delete(b)
+        repo.delete(c)
+        val d = insertAt(4, entry("D"))
+        assertEquals(1, repo.getById(d)!!.sortOrder)
+        repo.delete(a)
+        val e = insertAt(5, entry("E"))
+        assertEquals(listOf(d, e), list(SortMode.CUSTOM).map { it.id })
+    }
+
+    @Test fun updateKeepsSortOrder() = runBlocking {
+        val a = insertAt(1, entry("A"))
+        val b = insertAt(2, entry("B"))
+        now = 9
+        repo.update(a, entry("Z"))
+        assertEquals(listOf(a, b), list(SortMode.CUSTOM).map { it.id })
+    }
+
+    @Test fun reorderSetsSortOrderToTheListIndex() = runBlocking {
+        val ids = seedForModes()
+        val wanted = listOf("Instagram", "apple", "google-newer", "facebook", "Google-older").map(ids::getValue)
+        repo.reorder(wanted)
+        assertEquals(wanted, list(SortMode.CUSTOM).map { it.id })
+        assertEquals(listOf(0, 1, 2, 3, 4), list(SortMode.CUSTOM).map { it.sortOrder })
+        // Alphabetical modes are unaffected.
+        assertEquals("apple", list(SortMode.ALPHA_ASC).first().service)
+    }
+
+    @Test fun reorderEmitsOnceForTheWholeDrop() = runBlocking {
+        val ids = seedForModes()
+        val firstSeen = CompletableDeferred<Unit>()
+        val emissions = async(Dispatchers.Default) {
+            runCatching {
+                withTimeout(3_000) {
+                    repo.observeEntries(SortMode.CUSTOM).onEach { firstSeen.complete(Unit) }.take(3).toList()
+                }
+            }.getOrNull()
+        }
+        firstSeen.await()
+        repo.reorder(ids.values.reversed())
+        // One transaction → one invalidation → exactly one more emission (take(3) times out → null).
+        assertNull(emissions.await())
+        assertEquals(ids.values.reversed(), list(SortMode.CUSTOM).map { it.id })
+    }
+
+    @Test fun reorderSurvivesCloseAndReopen() = runBlocking {
+        val name = "reorder-test-${System.nanoTime()}.db"
+        val fileHolder = VaultDatabaseHolder(opener = { DbFactory.open(context, it, name = name) })
+        val fileRepo = EntryRepository(fileHolder, clock = { now })
+        try {
+            fileHolder.open(dek)
+            val a = fileRepo.insert(entry("A"))
+            val b = fileRepo.insert(entry("B"))
+            val c = fileRepo.insert(entry("C"))
+            fileRepo.reorder(listOf(c, a, b))
+            fileHolder.close()
+            assertLocked { fileRepo.observeEntries(SortMode.CUSTOM) }
+
+            fileHolder.open(dek)
+            assertEquals(listOf(c, a, b), fileRepo.observeEntries(SortMode.CUSTOM).first().map { it.id })
+            val d = fileRepo.insert(entry("D"))
+            assertEquals(d, fileRepo.observeEntries(SortMode.CUSTOM).first().last().id)
+        } finally {
+            fileHolder.close()
+            context.deleteDatabase(name)
+        }
+    }
+
+    @Test fun reorderWithAnUnknownIdLeavesTheOthersCorrect() = runBlocking {
+        val a = insertAt(1, entry("A"))
+        val b = insertAt(2, entry("B"))
+        repo.reorder(listOf(b, 999, a))
+        assertEquals(listOf(b, a), list(SortMode.CUSTOM).map { it.id })
     }
 }

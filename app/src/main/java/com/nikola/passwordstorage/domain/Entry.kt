@@ -15,6 +15,8 @@ public data class Entry(
     val password: String,
     val createdAt: Long,
     val updatedAt: Long,
+    /** Position in Custom order (relative; gaps are fine). */
+    val sortOrder: Int = 0,
 ) {
     override fun toString(): String = "Entry(id=$id, service=$service, <redacted>)"
 }

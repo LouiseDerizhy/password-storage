@@ -74,7 +74,7 @@ class LockLifecycleInstrumentedTest {
         // Access is cut synchronously by lock(): no window where the DB is still usable.
         assertFalse(holder.isOpen)
         assertLocked { repo.getById(id) }
-        assertLocked { repo.observeEntries() }
+        assertLocked { repo.observeEntries(com.nikola.passwordstorage.domain.SortMode.ALPHA_ASC) }
 
         assertEquals(UnlockResult.Success, manager.unlockWithPin("20481024".toCharArray()))
         assertNotNull(repo.getById(id))

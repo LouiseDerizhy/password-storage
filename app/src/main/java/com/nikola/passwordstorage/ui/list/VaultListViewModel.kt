@@ -9,6 +9,7 @@ import com.nikola.passwordstorage.AppContainer
 import com.nikola.passwordstorage.data.repo.EntryStore
 import com.nikola.passwordstorage.data.repo.VaultLockedException
 import com.nikola.passwordstorage.domain.Entry
+import com.nikola.passwordstorage.domain.SortMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -40,7 +41,8 @@ public class VaultListViewModel internal constructor(
     init {
         viewModelScope.launch {
             // observeEntries() throws right away when locked, so build it inside the flow.
-            flow { emitAll(entries.observeEntries()) }
+            // Sort-mode selection arrives with the list UI step (v2 §2); until then A → Z as before.
+            flow { emitAll(entries.observeEntries(SortMode.ALPHA_ASC)) }
                 .map { list -> list.map(::toRow) }
                 .catch { e ->
                     // Locked: the nav guard is already leaving this screen; show nothing.
