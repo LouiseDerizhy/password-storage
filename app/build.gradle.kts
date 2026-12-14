@@ -123,4 +123,9 @@ dependencies {
     androidTestImplementation(libs.androidx.test.core)
     // MigrationTestHelper for the schema-migration tests (v2-features.md §2). Test APK only.
     androidTestImplementation(libs.androidx.room.testing)
+    // Compose UI test for search (v4-search.md §4). Test APK only; versions from the Compose BOM.
+    // ui-test-manifest adds an empty test activity to the DEBUG manifest only (release unaffected).
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
