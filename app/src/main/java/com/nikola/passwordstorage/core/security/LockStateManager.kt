@@ -1,6 +1,7 @@
 package com.nikola.passwordstorage.core.security
 
 import com.nikola.passwordstorage.core.crypto.BiometricUnlockResult
+import com.nikola.passwordstorage.core.crypto.PinChangeResult
 import com.nikola.passwordstorage.core.crypto.PinUnlockResult
 import com.nikola.passwordstorage.core.crypto.SecretBytes
 import com.nikola.passwordstorage.data.repo.VaultLockedException
@@ -20,6 +21,9 @@ public interface VaultKeyAccess {
     public suspend fun unlockWithPin(pin: CharArray): PinUnlockResult
     public suspend fun unlockWithBiometricCipher(authenticatedCipher: Cipher): BiometricUnlockResult
     public suspend fun enableBiometric(dek: SecretBytes, authenticatedCipher: Cipher)
+
+    /** Re-wraps the DEK under [new] after verifying [current]. Wipes both arrays. */
+    public suspend fun changePin(current: CharArray, new: CharArray): PinChangeResult
 }
 
 /** What LockStateManager needs from the database (implemented by VaultDatabaseHolder). */
@@ -55,6 +59,21 @@ public sealed interface UnlockResult {
 
     /** The app locked (went to background) while this unlock was running; the DEK was discarded. */
     public data object Interrupted : UnlockResult
+}
+
+/** Result of checking the PIN while already unlocked (Change PIN). */
+public sealed interface PinCheckResult {
+    public data object Success : PinCheckResult
+
+    /** Counted against the same lockout as the lock screen. [lockoutMillis] > 0 when this started one. */
+    public data class WrongPin(val failedAttempts: Int, val lockoutMillis: Long) : PinCheckResult
+    public data class LockedOut(val remainingMillis: Long) : PinCheckResult
+
+    /** Not counted. */
+    public data class KeystoreFailure(val cause: Throwable) : PinCheckResult
+
+    /** The vault is not unlocked; nothing was checked or counted. */
+    public data object VaultLocked : PinCheckResult
 }
 
 /**
@@ -160,6 +179,84 @@ public class LockStateManager(
         // Work on a copy so a concurrent lock() can wipe the original safely.
         val copy = synchronized(sync) { dek?.let { SecretBytes(it.copyBytes()) } } ?: throw VaultLockedException()
         copy.use { keys.enableBiometric(it, authenticatedCipher) }
+    }
+
+    /**
+     * Checks the PIN while unlocked (Change PIN step 1). Counts toward the lock-screen lockout; a
+     * correct PIN resets the counter, like an unlock. The DEK unwrapped for the check is wiped at
+     * once; the held DEK is not touched. [pin] is wiped.
+     */
+    public suspend fun verifyPin(pin: CharArray): PinCheckResult =
+        countedPinCheck(pin) {
+            when (val r = keys.unlockWithPin(pin)) {
+                is PinUnlockResult.Success -> {
+                    r.dek.wipe()
+                    CheckOutcome.Correct
+                }
+                is PinUnlockResult.WrongPin -> CheckOutcome.Wrong
+                is PinUnlockResult.KeystoreFailure -> CheckOutcome.Keystore(r.cause)
+                PinUnlockResult.NotSetUp -> CheckOutcome.Keystore(IllegalStateException("not set up"))
+            }
+        }
+
+    /**
+     * v2-features.md §1: replaces the PIN. The current PIN is verified by unwrapping the DEK, and the
+     * attempt counts toward the same lockout. Requires the vault to be unlocked. Both arrays are wiped.
+     * If the key store throws (e.g. the write fails), the attempt is refunded, the old PIN stays valid
+     * and the exception propagates.
+     */
+    public suspend fun changePin(current: CharArray, new: CharArray): PinCheckResult {
+        try {
+            return countedPinCheck(current) {
+                when (val r = keys.changePin(current, new)) {
+                    PinChangeResult.Success -> CheckOutcome.Correct
+                    is PinChangeResult.WrongPin -> CheckOutcome.Wrong
+                    is PinChangeResult.KeystoreFailure -> CheckOutcome.Keystore(r.cause)
+                    PinChangeResult.NotSetUp -> CheckOutcome.Keystore(IllegalStateException("not set up"))
+                }
+            }
+        } finally {
+            new.fill('\u0000')
+        }
+    }
+
+    private sealed interface CheckOutcome {
+        data object Correct : CheckOutcome
+        data object Wrong : CheckOutcome
+        data class Keystore(val cause: Throwable) : CheckOutcome
+    }
+
+    /** Lockout bookkeeping shared by [verifyPin] and [changePin]. Always wipes [pin]. */
+    private suspend fun countedPinCheck(pin: CharArray, check: suspend () -> CheckOutcome): PinCheckResult {
+        try {
+            if (_state.value != LockState.Unlocked) return PinCheckResult.VaultLocked
+            val ticket = when (val attempt = lockout.beginAttempt()) {
+                is LockoutPolicy.Attempt.Denied -> return PinCheckResult.LockedOut(attempt.remainingMillis)
+                is LockoutPolicy.Attempt.Permitted -> attempt.ticket
+            }
+            val outcome = try {
+                check()
+            } catch (t: Throwable) {
+                lockout.refund(ticket)
+                throw t
+            }
+            return when (outcome) {
+                CheckOutcome.Correct -> {
+                    lockout.recordSuccess()
+                    PinCheckResult.Success
+                }
+                CheckOutcome.Wrong -> {
+                    val remaining = (lockout.status() as? LockoutStatus.LockedOut)?.remainingMillis ?: 0
+                    PinCheckResult.WrongPin(lockout.failedAttempts(), remaining)
+                }
+                is CheckOutcome.Keystore -> {
+                    lockout.refund(ticket)
+                    PinCheckResult.KeystoreFailure(outcome.cause)
+                }
+            }
+        } finally {
+            pin.fill('\u0000')
+        }
     }
 
     /**

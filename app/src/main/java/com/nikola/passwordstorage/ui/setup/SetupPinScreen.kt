@@ -215,6 +215,7 @@ private fun MessageText(message: SetupMessage?) {
     val (text, isError) = when (message) {
         null -> "" to false
         SetupMessage.Mismatch -> stringResource(R.string.setup_error_mismatch) to true
+        SetupMessage.TooEasy -> stringResource(R.string.pin_error_too_easy) to true
         SetupMessage.CreateFailed -> stringResource(R.string.setup_error_create_failed) to true
         SetupMessage.BiometricUnavailable -> stringResource(R.string.setup_biometric_unavailable) to false
         is SetupMessage.BiometricError -> message.text to false
@@ -250,6 +251,12 @@ private fun SetupConfirmMismatchPreview() {
     PasswordStorageTheme {
         SetupPinScreen(SetupUiState(step = SetupStep.Enter, message = SetupMessage.Mismatch), onEvent = {})
     }
+}
+
+@PreviewLightDark
+@Composable
+private fun SetupTooEasyPreview() {
+    PasswordStorageTheme { SetupPinScreen(SetupUiState(message = SetupMessage.TooEasy), onEvent = {}) }
 }
 
 @PreviewLightDark

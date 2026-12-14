@@ -25,11 +25,13 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.nikola.passwordstorage.core.security.LockState
+import com.nikola.passwordstorage.ui.changepin.ChangePinRoute
 import com.nikola.passwordstorage.ui.detail.EntryDetailRoute
 import com.nikola.passwordstorage.ui.edit.EditEntryRoute
 import com.nikola.passwordstorage.ui.edit.EditEntryViewModel
 import com.nikola.passwordstorage.ui.list.VaultListRoute
 import com.nikola.passwordstorage.ui.lock.LockRoute
+import com.nikola.passwordstorage.ui.settings.SettingsRoute
 import com.nikola.passwordstorage.ui.setup.SetupPinRoute
 import com.nikola.passwordstorage.ui.theme.Dimens
 import com.nikola.passwordstorage.ui.theme.Motion
@@ -81,6 +83,7 @@ public fun PasswordStorageApp(lockState: LockState) {
                 VaultListRoute(
                     onOpenEntry = { id -> navController.navigate(Routes.detail(id)) { launchSingleTop = true } },
                     onAddEntry = { navController.navigate(Routes.edit()) { launchSingleTop = true } },
+                    onOpenSettings = { navController.navigate(Routes.SETTINGS) { launchSingleTop = true } },
                     showDeleted = deleted,
                     onDeletedShown = { entry.savedStateHandle[KEY_DELETED] = false },
                 )
@@ -106,6 +109,29 @@ public fun PasswordStorageApp(lockState: LockState) {
                 EditEntryRoute(entryId = id, onDone = { navController.popBackStack() })
             }
         }
+        composable(Routes.SETTINGS) { entry ->
+            VaultGuard(lockState) {
+                val pinChanged by entry.savedStateHandle.getStateFlow(KEY_PIN_CHANGED, false).collectAsStateWithLifecycle()
+                SettingsRoute(
+                    onBack = { navController.popBackStack() },
+                    onChangePin = { navController.navigate(Routes.CHANGE_PIN) { launchSingleTop = true } },
+                    showPinChanged = pinChanged,
+                    onPinChangedShown = { entry.savedStateHandle[KEY_PIN_CHANGED] = false },
+                )
+            }
+        }
+        composable(Routes.CHANGE_PIN) {
+            VaultGuard(lockState) {
+                ChangePinRoute(
+                    onBack = { navController.popBackStack() },
+                    onDone = {
+                        // Tell Settings to show "PIN changed", then return to it.
+                        navController.getBackStackEntry(Routes.SETTINGS).savedStateHandle[KEY_PIN_CHANGED] = true
+                        navController.popBackStack(Routes.SETTINGS, inclusive = false)
+                    },
+                )
+            }
+        }
     }
 }
 
@@ -125,6 +151,9 @@ private fun VaultDetailDestination(navController: NavHostController, id: Long) {
 
 /** SavedStateHandle key on the LIST entry: an entry was just deleted. */
 private const val KEY_DELETED = "deleted"
+
+/** SavedStateHandle key on the SETTINGS entry: the PIN was just changed. */
+private const val KEY_PIN_CHANGED = "pin_changed"
 
 private fun enforceGuard(navController: NavHostController, lockState: LockState) {
     val target = guardNavigation(lockState, navController.currentDestination?.route) ?: return

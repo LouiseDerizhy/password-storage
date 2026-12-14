@@ -1,6 +1,5 @@
 package com.nikola.passwordstorage.ui.list
 
-import androidx.biometric.BiometricManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -35,8 +34,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -55,11 +52,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.toggleableState
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -68,12 +60,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nikola.passwordstorage.App
 import com.nikola.passwordstorage.R
-import com.nikola.passwordstorage.ui.components.BiometricRequest
 import com.nikola.passwordstorage.ui.components.MonogramAvatar
 import com.nikola.passwordstorage.ui.components.VaultSnackbarHost
-import com.nikola.passwordstorage.ui.components.rememberBiometricLauncher
 import com.nikola.passwordstorage.ui.components.vaultTopAppBarColors
-import com.nikola.passwordstorage.ui.setup.SetupViewModel
 import com.nikola.passwordstorage.ui.theme.Dimens
 import com.nikola.passwordstorage.ui.theme.Motion
 import com.nikola.passwordstorage.ui.theme.PasswordStorageTheme
@@ -87,34 +76,14 @@ import kotlinx.coroutines.launch
 internal fun VaultListRoute(
     onOpenEntry: (Long) -> Unit,
     onAddEntry: () -> Unit,
+    onOpenSettings: () -> Unit,
     showDeleted: Boolean,
     onDeletedShown: () -> Unit,
 ) {
-    val context = LocalContext.current
-    val container = (context.applicationContext as App).container
-    val vm: VaultListViewModel = viewModel(
-        factory = VaultListViewModel.factory(container) {
-            SetupViewModel.strongBiometricsAvailable(BiometricManager.from(context.applicationContext))
-        },
-    )
+    val container = (LocalContext.current.applicationContext as App).container
+    val vm: VaultListViewModel = viewModel(factory = VaultListViewModel.factory(container))
     val state by vm.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
-
-    val enrollTitle = stringResource(R.string.biometric_enroll_title)
-    val cancel = stringResource(R.string.biometric_cancel)
-    val showPrompt = rememberBiometricLauncher(vm::onBiometricOutcome)
-    LaunchedEffect(vm) {
-        vm.biometricRequests.collect { cipher -> showPrompt(BiometricRequest(cipher, enrollTitle, cancel)) }
-    }
-
-    val texts = ListMessageTexts(
-        enabled = stringResource(R.string.list_biometric_enabled),
-        disabled = stringResource(R.string.list_biometric_disabled),
-        unavailable = stringResource(R.string.list_biometric_unavailable),
-    )
-    LaunchedEffect(vm) {
-        vm.messages.collect { message -> snackbar.showSnackbar(texts.of(message)) }
-    }
 
     // Shown from a remembered scope: clearing the flag must not cancel the snackbar.
     val deletedText = stringResource(R.string.list_deleted_snackbar)
@@ -129,29 +98,20 @@ internal fun VaultListRoute(
 
     VaultListScreen(
         state = state,
-        onEvent = vm::onEvent,
         onOpenEntry = onOpenEntry,
         onAddEntry = onAddEntry,
+        onOpenSettings = onOpenSettings,
         snackbarHostState = snackbar,
     )
-}
-
-private class ListMessageTexts(val enabled: String, val disabled: String, val unavailable: String) {
-    fun of(message: VaultListMessage): String = when (message) {
-        VaultListMessage.BiometricEnabled -> enabled
-        VaultListMessage.BiometricDisabled -> disabled
-        VaultListMessage.BiometricUnavailable -> unavailable
-        is VaultListMessage.BiometricError -> message.text.ifBlank { unavailable }
-    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 public fun VaultListScreen(
     state: VaultListUiState,
-    onEvent: (VaultListEvent) -> Unit,
     onOpenEntry: (Long) -> Unit,
     onAddEntry: () -> Unit,
+    onOpenSettings: () -> Unit,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     val listState = rememberLazyListState()
@@ -163,7 +123,7 @@ public fun VaultListScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.app_name)) },
                 colors = vaultTopAppBarColors(),
-                actions = { OverflowMenu(state, onEvent) },
+                actions = { OverflowMenu(onOpenSettings) },
             )
         },
         floatingActionButton = {
@@ -220,8 +180,9 @@ public fun VaultListScreen(
     }
 }
 
+/** Overflow menu: Settings only (Lock now and the biometric toggle live in Settings, v2 §0). */
 @Composable
-private fun OverflowMenu(state: VaultListUiState, onEvent: (VaultListEvent) -> Unit) {
+private fun OverflowMenu(onOpenSettings: () -> Unit) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     Box {
         IconButton(onClick = { expanded = true }) {
@@ -234,50 +195,15 @@ private fun OverflowMenu(state: VaultListUiState, onEvent: (VaultListEvent) -> U
             shape = MaterialTheme.shapes.medium,
         ) {
             DropdownMenuItem(
-                text = { Text(stringResource(R.string.list_lock_now), style = MaterialTheme.typography.bodyLarge) },
-                leadingIcon = { Icon(painterResource(R.drawable.ic_lock_outlined), contentDescription = null) },
+                text = { Text(stringResource(R.string.list_settings), style = MaterialTheme.typography.bodyLarge) },
                 onClick = {
                     expanded = false
-                    onEvent(VaultListEvent.LockNow)
+                    onOpenSettings()
                 },
             )
-            if (state.biometricToggleVisible) {
-                val label = stringResource(R.string.list_biometric_unlock)
-                DropdownMenuItem(
-                    text = { Text(label, style = MaterialTheme.typography.bodyLarge) },
-                    leadingIcon = { Icon(painterResource(R.drawable.ic_fingerprint_outlined), contentDescription = null) },
-                    trailingIcon = {
-                        Switch(
-                            checked = state.biometricEnabled,
-                            onCheckedChange = null, // the whole item toggles
-                            colors = vaultSwitchColors(),
-                            modifier = Modifier.clearAndSetSemantics { },
-                        )
-                    },
-                    enabled = !state.biometricBusy,
-                    onClick = {
-                        expanded = false
-                        onEvent(VaultListEvent.ToggleBiometric)
-                    },
-                    modifier = Modifier.semantics {
-                        contentDescription = label
-                        toggleableState = ToggleableState(state.biometricEnabled)
-                    },
-                )
-            }
         }
     }
 }
-
-@Composable
-private fun vaultSwitchColors() = SwitchDefaults.colors(
-    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-    checkedTrackColor = MaterialTheme.colorScheme.primary,
-    checkedBorderColor = MaterialTheme.colorScheme.primary,
-    uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
-    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-    uncheckedBorderColor = MaterialTheme.colorScheme.outline,
-)
 
 @Composable
 private fun EntryRowItem(row: EntryRow, onClick: () -> Unit) {
@@ -377,10 +303,10 @@ private val sampleRows = listOf(
 private fun VaultListPreview() {
     PasswordStorageTheme {
         VaultListScreen(
-            state = VaultListUiState(loading = false, rows = sampleRows, biometricToggleVisible = true),
-            onEvent = {},
+            state = VaultListUiState(loading = false, rows = sampleRows),
             onOpenEntry = {},
             onAddEntry = {},
+            onOpenSettings = {},
         )
     }
 }
@@ -390,6 +316,6 @@ private fun VaultListPreview() {
 @Composable
 private fun VaultListEmptyPreview() {
     PasswordStorageTheme {
-        VaultListScreen(state = VaultListUiState(loading = false), onEvent = {}, onOpenEntry = {}, onAddEntry = {})
+        VaultListScreen(state = VaultListUiState(loading = false), onOpenEntry = {}, onAddEntry = {}, onOpenSettings = {})
     }
 }

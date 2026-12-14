@@ -67,7 +67,7 @@ class SetupViewModelTest {
     @Test fun `mismatch shakes and restarts from enter`() = runTest(dispatcher) {
         start()
         enter(pin)
-        enter("11111111")
+        enter("20481024")
         with(vm.state.value) {
             assertEquals(SetupStep.Enter, step)
             assertEquals(SetupMessage.Mismatch, message)
@@ -76,7 +76,7 @@ class SetupViewModelTest {
         }
         assertTrue(vault.keys.pinsSeen.isEmpty())
         // Fresh start: the next 8 digits are a new first entry.
-        enter("11111111")
+        enter("20481024")
         assertEquals(SetupStep.Confirm, vm.state.value.step)
         assertNull(vm.state.value.message)
     }
@@ -86,8 +86,8 @@ class SetupViewModelTest {
         enter(pin)
         vm.onEvent(SetupEvent.Back)
         assertEquals(SetupStep.Enter, vm.state.value.step)
-        enter("99999999")
-        enter("99999999")
+        enter("86420975")
+        enter("86420975")
         assertEquals(LockState.Unlocked, vault.manager.state.value)
     }
 
@@ -188,5 +188,22 @@ class SetupViewModelTest {
         enter("1234")
         assertEquals(0, vm.state.value.filled)
         assertEquals(SetupStep.BiometricOffer, vm.state.value.step)
+    }
+
+    @Test fun `weak PINs are rejected on the first entry and never reach the vault`() = runTest(dispatcher) {
+        start()
+        listOf("11111111", "12345678", "87654321", "12121212", "12341234", "90123456").forEachIndexed { i, weak ->
+            enter(weak)
+            with(vm.state.value) {
+                assertEquals(weak, SetupStep.Enter, step)
+                assertEquals(SetupMessage.TooEasy, message)
+                assertEquals(i + 1, shakeKey)
+                assertEquals(0, filled)
+            }
+        }
+        assertTrue(vault.keys.pinsSeen.isEmpty())
+        enter(pin)
+        assertEquals(SetupStep.Confirm, vm.state.value.step)
+        assertNull(vm.state.value.message)
     }
 }

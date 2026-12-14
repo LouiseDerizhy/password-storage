@@ -10,6 +10,7 @@ import com.nikola.passwordstorage.AppContainer
 import com.nikola.passwordstorage.core.crypto.BiometricCipherResult
 import com.nikola.passwordstorage.core.crypto.BiometricKeys
 import com.nikola.passwordstorage.core.security.LockStateManager
+import com.nikola.passwordstorage.domain.WeakPinValidator
 import com.nikola.passwordstorage.ui.components.BiometricOutcome
 import com.nikola.passwordstorage.ui.components.PinBuffer
 import kotlinx.coroutines.CancellationException
@@ -36,6 +37,7 @@ public data class SetupUiState(
 
 public sealed interface SetupMessage {
     public data object Mismatch : SetupMessage
+    public data object TooEasy : SetupMessage
     public data object CreateFailed : SetupMessage
     public data object BiometricUnavailable : SetupMessage
     public data class BiometricError(val text: String) : SetupMessage
@@ -111,7 +113,13 @@ public class SetupViewModel internal constructor(
         _state.update { it.copy(filled = buffer.count) }
         if (!full) return
         if (step == SetupStep.Enter) {
-            firstPin = buffer.take()
+            val pin = buffer.take()
+            if (WeakPinValidator.isWeak(pin)) {
+                pin.fill('\u0000')
+                _state.update { it.copy(filled = 0, shakeKey = it.shakeKey + 1, message = SetupMessage.TooEasy) }
+                return
+            }
+            firstPin = pin
             _state.update { it.copy(step = SetupStep.Confirm, filled = 0, message = null) }
         } else {
             confirm(buffer.take())
