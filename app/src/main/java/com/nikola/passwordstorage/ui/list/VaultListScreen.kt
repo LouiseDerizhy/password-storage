@@ -55,6 +55,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.graphicsLayer
@@ -88,6 +89,8 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 /**
  * @param showDeleted true when the detail screen just deleted an entry; the "Deleted" snackbar is
  * shown once, then [onDeletedShown] clears the flag.
+ * @param importedCount set when an import just wrote that many entries; "Imported N passwords" is
+ * shown once, then [onImportedShown] clears it.
  */
 @Composable
 internal fun VaultListRoute(
@@ -96,6 +99,8 @@ internal fun VaultListRoute(
     onOpenSettings: () -> Unit,
     showDeleted: Boolean,
     onDeletedShown: () -> Unit,
+    importedCount: Int?,
+    onImportedShown: () -> Unit,
 ) {
     val container = (LocalContext.current.applicationContext as App).container
     val vm: VaultListViewModel = viewModel(factory = VaultListViewModel.factory(container))
@@ -119,6 +124,16 @@ internal fun VaultListRoute(
         if (showDeleted) {
             scope.launch { snackbar.showSnackbar(deletedText) }
             currentOnDeletedShown()
+        }
+    }
+
+    val resources = LocalResources.current
+    val currentOnImportedShown by rememberUpdatedState(onImportedShown)
+    LaunchedEffect(importedCount) {
+        if (importedCount != null) {
+            val text = resources.getQuantityString(R.plurals.import_done, importedCount, importedCount)
+            scope.launch { snackbar.showSnackbar(text) }
+            currentOnImportedShown()
         }
     }
 

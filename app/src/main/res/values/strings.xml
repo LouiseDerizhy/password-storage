@@ -76,12 +76,15 @@
     <string name="settings_biometric_unlock">Biometric unlock</string>
     <string name="settings_export">Export passwords</string>
     <string name="settings_import">Import passwords</string>
-    <string name="settings_not_available">Not available yet</string>
     <string name="settings_lock_now">Lock now</string>
+    <string name="settings_credit" translatable="false">© 2026 Louise Derizhy</string>
     <string name="settings_biometric_unavailable">Biometric unlock is not available right now.</string>
     <string name="settings_biometric_enabled">Biometric unlock turned on</string>
     <string name="settings_biometric_disabled">Biometric unlock turned off</string>
     <string name="settings_pin_changed">PIN changed</string>
+    <string name="enable_biometric_title">Confirm it\'s you</string>
+    <string name="enable_biometric_body">Enter your PIN to turn on biometric unlock.</string>
+    <string name="enable_biometric_enrolling">Confirm with your fingerprint or face.</string>
 
     <!-- Change PIN (v2-features.md §1) -->
     <string name="change_pin_title">Change PIN</string>
@@ -161,5 +164,59 @@
     <plurals name="export_done">
         <item quantity="one">Exported %d password</item>
         <item quantity="other">Exported %d passwords</item>
+    </plurals>
+    <!-- Import (v2-features.md §4) -->
+    <string name="import_title">Import passwords</string>
+    <string name="import_choose_title">Choose an export file</string>
+    <string name="import_choose_body">Pick a file made with Export passwords. The app locks while you choose; unlock it afterwards to continue.</string>
+    <string name="import_choose_button">Choose a file</string>
+    <string name="import_choose_another">Choose another file</string>
+    <string name="import_error_too_large">File is too large</string>
+    <string name="import_error_not_export">This file isn\'t a Password Storage export</string>
+    <string name="import_error_newer_version">This file was made by a newer version of the app</string>
+    <string name="import_error_bad_params">This file\'s encryption settings aren\'t supported</string>
+    <string name="import_error_unreadable">Couldn\'t read the file</string>
+    <string name="import_passphrase_title">Export passphrase</string>
+    <string name="import_passphrase_body">Enter the passphrase this file was exported with.</string>
+    <string name="import_passphrase_label">Passphrase</string>
+    <string name="import_open_button">Open file</string>
+    <string name="import_decrypting">Opening the file…</string>
+    <string name="import_wrong_passphrase">Wrong passphrase or the file is damaged</string>
+    <string name="import_not_enough_memory">Not enough memory to open this file</string>
+    <string name="import_preview_title">Ready to import</string>
+    <!-- "N passwords found · X duplicates · Y invalid (will be skipped)" -->
+    <string name="import_counts_format">%1$s · %2$s · %3$s</string>
+    <plurals name="import_found">
+        <item quantity="one">%d password found</item>
+        <item quantity="other">%d passwords found</item>
+    </plurals>
+    <plurals name="import_duplicates">
+        <item quantity="one">%d duplicate</item>
+        <item quantity="other">%d duplicates</item>
+    </plurals>
+    <plurals name="import_invalid">
+        <item quantity="one">%d invalid (will be skipped)</item>
+        <item quantity="other">%d invalid (will be skipped)</item>
+    </plurals>
+    <string name="import_mode_merge">Merge</string>
+    <plurals name="import_mode_merge_body">
+        <item quantity="one">Adds %d password to your current ones. Exact duplicates are skipped.</item>
+        <item quantity="other">Adds %d passwords to your current ones. Exact duplicates are skipped.</item>
+    </plurals>
+    <string name="import_mode_replace">Replace all</string>
+    <string name="import_mode_replace_body">Deletes every current password and keeps only the file\'s, in the file\'s order.</string>
+    <string name="import_nothing_to_import">Nothing new to import.</string>
+    <string name="import_button">Import</string>
+    <string name="import_importing">Importing…</string>
+    <string name="import_failed">Import failed. Nothing was changed.</string>
+    <string name="import_replace_title">Replace all passwords?</string>
+    <plurals name="import_replace_body">
+        <item quantity="one">Your current %1$d password will be deleted and replaced with %2$d from the file. This can\'t be undone.</item>
+        <item quantity="other">Your current %1$d passwords will be deleted and replaced with %2$d from the file. This can\'t be undone.</item>
+    </plurals>
+    <string name="import_replace_confirm">Replace</string>
+    <plurals name="import_done">
+        <item quantity="one">Imported %d password</item>
+        <item quantity="other">Imported %d passwords</item>
     </plurals>
 </resources>

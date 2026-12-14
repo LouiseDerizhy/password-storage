@@ -31,6 +31,13 @@ public class MainActivity : FragmentActivity() {
      */
     private lateinit var createExportFile: ActivityResultLauncher<String>
 
+    /**
+     * Import open picker (SAF OpenDocument, no storage permission). Registered here for the same
+     * reason: the file is read and checked as soon as the picker returns, even while locked, and
+     * parked in ImportHandoff until the vault is unlocked again.
+     */
+    private lateinit var openImportFile: ActivityResultLauncher<Array<String>>
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // Set before any content is drawn so no frame is ever capturable.
         SecureWindow.apply(window)
@@ -43,6 +50,7 @@ public class MainActivity : FragmentActivity() {
         val container = (application as App).container
         val lockStateManager = container.lockStateManager
         val handoff = container.exportHandoff
+        val importHandoff = container.importHandoff
 
         createExportFile = registerForActivityResult(ActivityResultContracts.CreateDocument(EXPORT_MIME)) { uri ->
             when {
@@ -59,6 +67,22 @@ public class MainActivity : FragmentActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 for (fileName in handoff.pickRequests) createExportFile.launch(fileName)
+            }
+        }
+
+        openImportFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            // Cancelled: nothing to do (the user is back where they were, or on the lock screen).
+            if (uri == null) return@registerForActivityResult
+            container.applicationScope.launch(Dispatchers.IO) {
+                importHandoff.deliver(container.backupCrypto) { contentResolver.openInputStream(uri) }
+            }
+        }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    importHandoff.pickRequests.receive()
+                    openImportFile.launch(IMPORT_MIMES)
+                }
             }
         }
 
@@ -84,5 +108,6 @@ public class MainActivity : FragmentActivity() {
 
     private companion object {
         const val EXPORT_MIME = "application/json"
+        val IMPORT_MIMES = arrayOf("application/json", "application/octet-stream", "*/*")
     }
 }

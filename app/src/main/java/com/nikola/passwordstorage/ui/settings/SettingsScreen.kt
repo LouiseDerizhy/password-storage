@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -40,9 +41,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nikola.passwordstorage.App
 import com.nikola.passwordstorage.R
 import com.nikola.passwordstorage.ui.components.BackIconButton
-import com.nikola.passwordstorage.ui.components.BiometricRequest
 import com.nikola.passwordstorage.ui.components.VaultSnackbarHost
-import com.nikola.passwordstorage.ui.components.rememberBiometricLauncher
 import com.nikola.passwordstorage.ui.components.vaultSwitchColors
 import com.nikola.passwordstorage.ui.components.vaultTopAppBarColors
 import com.nikola.passwordstorage.ui.export.ExportOutcomeSnackbar
@@ -54,14 +53,20 @@ import kotlinx.coroutines.launch
 /**
  * @param showPinChanged true when Change PIN just succeeded; "PIN changed" is shown once, then
  * [onPinChangedShown] clears the flag.
+ * @param showBiometricEnabled true when the PIN screen just turned biometric unlock on; Settings
+ * re-reads its state and announces it once, then [onBiometricEnabledShown] clears the flag.
  */
 @Composable
 internal fun SettingsRoute(
     onBack: () -> Unit,
     onChangePin: () -> Unit,
     onExport: () -> Unit,
+    onImport: () -> Unit,
+    onEnableBiometric: () -> Unit,
     showPinChanged: Boolean,
     onPinChangedShown: () -> Unit,
+    showBiometricEnabled: Boolean,
+    onBiometricEnabledShown: () -> Unit,
 ) {
     val context = LocalContext.current
     val container = (context.applicationContext as App).container
@@ -73,11 +78,15 @@ internal fun SettingsRoute(
     val state by vm.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
 
-    val enrollTitle = stringResource(R.string.biometric_enroll_title)
-    val cancel = stringResource(R.string.biometric_cancel)
-    val showPrompt = rememberBiometricLauncher(vm::onBiometricOutcome)
-    LaunchedEffect(vm) {
-        vm.biometricRequests.collect { cipher -> showPrompt(BiometricRequest(cipher, enrollTitle, cancel)) }
+    // Turning biometric unlock on needs the app PIN first: that happens on its own screen.
+    val currentOnEnableBiometric by rememberUpdatedState(onEnableBiometric)
+    LaunchedEffect(vm) { vm.enableRequests.collect { currentOnEnableBiometric() } }
+    val currentOnBiometricEnabledShown by rememberUpdatedState(onBiometricEnabledShown)
+    LaunchedEffect(showBiometricEnabled) {
+        if (showBiometricEnabled) {
+            vm.onEvent(SettingsEvent.BiometricEnabledElsewhere)
+            currentOnBiometricEnabledShown()
+        }
     }
 
     val texts = SettingsMessageTexts(
@@ -108,6 +117,7 @@ internal fun SettingsRoute(
         onBack = onBack,
         onChangePin = onChangePin,
         onExport = onExport,
+        onImport = onImport,
         snackbarHostState = snackbar,
     )
 }
@@ -130,6 +140,7 @@ public fun SettingsScreen(
     onBack: () -> Unit,
     onChangePin: () -> Unit,
     onExport: () -> Unit,
+    onImport: () -> Unit,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     Scaffold(
@@ -162,14 +173,10 @@ public fun SettingsScreen(
             Divider()
             SettingsItem(label = stringResource(R.string.settings_export), onClick = onExport, chevron = true)
             Divider()
-            // Import arrives with v2 §4; listed now so the order is final.
-            SettingsItem(
-                label = stringResource(R.string.settings_import),
-                supporting = stringResource(R.string.settings_not_available),
-                onClick = null,
-            )
+            SettingsItem(label = stringResource(R.string.settings_import), onClick = onImport, chevron = true)
             Divider()
             SettingsItem(label = stringResource(R.string.settings_lock_now), onClick = { onEvent(SettingsEvent.LockNow) })
+            Credit()
         }
     }
 }
@@ -205,6 +212,20 @@ private fun SettingsItem(label: String, onClick: (() -> Unit)?, supporting: Stri
             )
         }
     }
+}
+
+/** Author credit under the last item: Caption, secondary gray (≥ 4.5:1), no decoration. */
+@Composable
+private fun Credit() {
+    Text(
+        text = stringResource(R.string.settings_credit),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Dimens.ScreenPaddingH, vertical = Dimens.SectionGap),
+    )
 }
 
 /** The whole row toggles; TalkBack reads it as one switch with its label. */
@@ -251,6 +272,7 @@ private fun SettingsPreview() {
             onBack = {},
             onChangePin = {},
             onExport = {},
+            onImport = {},
         )
     }
 }
@@ -259,6 +281,6 @@ private fun SettingsPreview() {
 @Composable
 private fun SettingsNoBiometricsPreview() {
     PasswordStorageTheme {
-        SettingsScreen(state = SettingsUiState(), onEvent = {}, onBack = {}, onChangePin = {}, onExport = {})
+        SettingsScreen(state = SettingsUiState(), onEvent = {}, onBack = {}, onChangePin = {}, onExport = {}, onImport = {})
     }
 }

@@ -11,9 +11,11 @@ internal object Routes {
     const val SETTINGS: String = "settings"
     const val CHANGE_PIN: String = "settings/change-pin"
     const val EXPORT: String = "settings/export"
+    const val IMPORT: String = "settings/import"
+    const val ENABLE_BIOMETRIC: String = "settings/enable-biometric"
 
     /** Screens that need an unlocked vault. Reachable only while unlocked. */
-    val VAULT_ROUTES: Set<String> = setOf(LIST, DETAIL, EDIT, SETTINGS, CHANGE_PIN, EXPORT)
+    val VAULT_ROUTES: Set<String> = setOf(LIST, DETAIL, EDIT, SETTINGS, CHANGE_PIN, EXPORT, IMPORT, ENABLE_BIOMETRIC)
 
     fun detail(id: Long): String = "entry/$id"
     fun edit(id: Long? = null): String = if (id == null) "edit" else "edit?id=$id"
@@ -39,3 +41,10 @@ internal fun startRouteFor(state: LockState): String = guardNavigation(state, cu
 
 /** Second line of defence: a vault screen renders its content only while unlocked. */
 internal fun canShowVaultContent(state: LockState): Boolean = state == LockState.Unlocked
+
+/**
+ * A picked import file is waiting: open the import screen? Only while unlocked and on a vault screen
+ * (never over setup or lock), and not if it is already showing (its ViewModel takes the file).
+ */
+internal fun shouldOpenImport(state: LockState, currentRoute: String?, filePending: Boolean): Boolean =
+    filePending && state == LockState.Unlocked && currentRoute in Routes.VAULT_ROUTES && currentRoute != Routes.IMPORT
