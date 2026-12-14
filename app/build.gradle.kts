@@ -4,6 +4,8 @@ plugins {
     alias(libs.plugins.android.application)
     // AGP 9 compiles Kotlin itself (built-in Kotlin); only the Compose compiler plugin is applied.
     alias(libs.plugins.kotlin.compose)
+    // @Serializable code generation for the export file format (part of kotlinx.serialization).
+    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.androidx.room)
 }
@@ -110,6 +112,9 @@ dependencies {
 
     // Drag-and-drop reordering in Custom sort mode (v2-features.md §2; approved in CLAUDE.md).
     implementation(libs.reorderable)
+
+    // Export file format (v2-features.md §3): pure Kotlin, JVM-testable JSON. Approved in CLAUDE.md.
+    implementation(libs.kotlinx.serialization.json)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

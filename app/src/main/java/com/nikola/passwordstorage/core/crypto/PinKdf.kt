@@ -50,6 +50,13 @@ public class PinKdf {
         }
     }
 
+    /**
+     * Argon2id over already-encoded bytes (the export passphrase). Does not wipe [password].
+     * @throws Argon2Exception e.g. "ARGON2_MEMORY_ALLOCATION_ERROR" when [params] do not fit in memory.
+     */
+    internal fun deriveFromBytes(password: ByteBuffer, salt: ByteArray, params: Argon2Params): SecretBytes =
+        deriveRaw(password, salt, params)
+
     private fun deriveRaw(password: ByteBuffer, salt: ByteArray, params: Argon2Params): SecretBytes {
         require(salt.size == SALT_BYTES) { "salt_pin must be $SALT_BYTES bytes" }
         val saltBuf = ByteBuffer.allocateDirect(salt.size).put(salt).also { it.flip() }

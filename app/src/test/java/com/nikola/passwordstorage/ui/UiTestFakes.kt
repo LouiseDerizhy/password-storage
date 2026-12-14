@@ -17,6 +17,7 @@ import com.nikola.passwordstorage.core.security.VaultKeyAccess
 import com.nikola.passwordstorage.data.repo.EntryStore
 import com.nikola.passwordstorage.data.repo.VaultLockedException
 import com.nikola.passwordstorage.domain.Entry
+import com.nikola.passwordstorage.domain.ImportedEntry
 import com.nikola.passwordstorage.domain.SortMode
 import com.nikola.passwordstorage.domain.ValidatedEntry
 import kotlinx.coroutines.CoroutineScope
@@ -62,11 +63,14 @@ internal class FakeVaultKeys(var setUp: Boolean, var correctPin: String) : Vault
         }
     }
 
+    /** DEK byte the biometric path unwraps; anything but 1 differs from the PIN path's DEK. */
+    var biometricDekByte: Byte = 1
+
     override suspend fun unlockWithBiometricCipher(authenticatedCipher: Cipher): BiometricUnlockResult =
         if (biometricUnlockFails) {
             BiometricUnlockResult.Failed(IllegalStateException("bad cipher"))
         } else {
-            BiometricUnlockResult.Success(SecretBytes(ByteArray(32) { 1 }))
+            BiometricUnlockResult.Success(SecretBytes(ByteArray(32) { biometricDekByte }))
         }
 
     override suspend fun enableBiometric(dek: SecretBytes, authenticatedCipher: Cipher) {
@@ -177,6 +181,20 @@ internal class FakeEntryStore(initial: List<Entry> = emptyList()) : EntryStore {
                 SortMode.CUSTOM -> list.sortedWith(compareBy<Entry> { it.sortOrder }.thenBy { it.id })
             }
         }
+    }
+
+    override suspend fun snapshot(): List<Entry> {
+        checkOpen()
+        return entries.value.sortedWith(compareBy<Entry> { it.sortOrder }.thenBy { it.id })
+    }
+
+    override suspend fun importEntries(rows: List<ImportedEntry>, replaceAll: Boolean) {
+        checkWritable()
+        val base = if (replaceAll) 0 else (entries.value.maxOfOrNull { it.sortOrder + 1 } ?: 0)
+        val added = rows.mapIndexed { i, r ->
+            Entry(nextId++, r.entry.service, r.entry.username, r.entry.email, r.entry.phone, r.entry.password, r.createdAt, r.updatedAt, base + i)
+        }
+        entries.value = (if (replaceAll) emptyList() else entries.value) + added
     }
 
     override suspend fun reorder(idsInOrder: List<Long>) {

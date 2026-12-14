@@ -1,6 +1,7 @@
 package com.nikola.passwordstorage.data.repo
 
 import com.nikola.passwordstorage.domain.Entry
+import com.nikola.passwordstorage.domain.ImportedEntry
 import com.nikola.passwordstorage.domain.SortMode
 import com.nikola.passwordstorage.domain.ValidatedEntry
 import kotlinx.coroutines.flow.Flow
@@ -25,4 +26,13 @@ public interface EntryStore {
 
     /** Custom order after a drop: entry `idsInOrder[i]` gets position i. One transaction. */
     public suspend fun reorder(idsInOrder: List<Long>)
+
+    /** Every entry, once, in Custom order (for export and import planning). */
+    public suspend fun snapshot(): List<Entry>
+
+    /**
+     * Writes [rows] in one transaction, all or nothing. [replaceAll]: delete every current entry
+     * first and number the rows 0..n-1; otherwise append them after the current last position.
+     */
+    public suspend fun importEntries(rows: List<ImportedEntry>, replaceAll: Boolean)
 }
