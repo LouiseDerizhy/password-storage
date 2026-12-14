@@ -171,7 +171,7 @@ public class ImportViewModel internal constructor(
                         is DecryptResult.Failed -> Opened.Error(r.error.toMessage())
                         is DecryptResult.Success -> {
                             val current = entries.snapshot()
-                            Opened.Plans(ImportMode.entries.associateWith { ImportPlanner.plan(r.payload, current, it) })
+                            Opened.Plans(ImportMode.entries.associateWith { ImportPlanner.plan(r.payload, current, it, r.version) })
                         }
                     }
                 }

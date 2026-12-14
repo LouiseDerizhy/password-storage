@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /**
- * Export file format v1 (v2-features.md §3). The file is JSON:
+ * Export file format (v2-features.md §3; version 2 per v3-features.md §3). The file is JSON:
  *
  *   { "format", "version", "createdAt", "kdf": {...}, "cipher": {...}, "ciphertext" }
  *
@@ -15,7 +15,11 @@ import kotlinx.serialization.json.Json
  */
 public object ExportFormat {
     public const val NAME: String = "password-storage-export"
-    public const val VERSION: Int = 1
+    /** Written by this app. Version 2 = entries with nullable `password` and a `pin` (v3-features.md §3). */
+    public const val VERSION: Int = 2
+
+    /** Oldest version import still reads. Version 1 entries: `password` required, no `pin`. */
+    public const val MIN_VERSION: Int = 1
     public const val KDF_ALG: String = "argon2id"
     public const val CIPHER_ALG: String = "AES-256-GCM"
 
@@ -83,7 +87,11 @@ internal data class ExportFile(
     override fun toString(): String = "ExportFile(version=$version, <ciphertext>)"
 }
 
-/** One entry in the decrypted payload. No database ids, no device identifiers. */
+/**
+ * One entry in the decrypted payload. No database ids, no device identifiers.
+ * [pin] defaults to null so version 1 payloads (which have no `pin` key) still decode under strict JSON;
+ * version 2 always writes it (encodeDefaults), null or not.
+ */
 @Serializable
 public data class ExportEntry(
     val service: String,
@@ -94,6 +102,7 @@ public data class ExportEntry(
     val createdAt: Long,
     val updatedAt: Long,
     val sortOrder: Int,
+    val pin: String? = null,
 ) {
     override fun toString(): String = "ExportEntry(<redacted>)"
 }
