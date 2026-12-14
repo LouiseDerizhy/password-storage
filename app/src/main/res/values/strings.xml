@@ -135,6 +135,7 @@
     <string name="error_phone_invalid">Invalid phone number</string>
     <string name="error_password_required">Password is required</string>
     <string name="error_max_512">Max 512 characters</string>
+    <string name="error_pin_invalid">PIN must be 4–12 digits</string>
     <!-- Export (v2-features.md §3) -->
     <string name="export_title">Export passwords</string>
     <string name="export_reauth_title">Confirm it\'s you</string>

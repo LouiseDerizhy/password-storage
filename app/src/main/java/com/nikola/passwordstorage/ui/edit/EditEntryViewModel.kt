@@ -111,6 +111,7 @@ public class EditEntryViewModel internal constructor(
             is EditEntryEvent.FocusLost -> {
                 touched += event.field.entryField()
                 if (event.field in IDENTITY_FIELDS) touched += EntryField.IDENTITY
+                if (event.field in SECRET_FIELDS) touched += EntryField.SECRET
                 recompute()
             }
             EditEntryEvent.Save -> save()
@@ -183,6 +184,7 @@ public class EditEntryViewModel internal constructor(
 
     public companion object {
         private val IDENTITY_FIELDS = setOf(EditField.USERNAME, EditField.EMAIL, EditField.PHONE)
+        private val SECRET_FIELDS = setOf(EditField.PASSWORD)
 
         /** Route argument value meaning "add". */
         public const val NEW_ENTRY_ID: Long = -1L
@@ -216,7 +218,8 @@ private fun Entry.toDraft() = EntryDraft(
     username = username.orEmpty(),
     email = email.orEmpty(),
     phone = phone.orEmpty(),
-    password = password,
+    password = password.orEmpty(),
+    pin = pin.orEmpty(),
 )
 
-private fun Entry.toValidated() = ValidatedEntry(service, username, email, phone, password)
+private fun Entry.toValidated() = ValidatedEntry(service, username, email, phone, password, pin)

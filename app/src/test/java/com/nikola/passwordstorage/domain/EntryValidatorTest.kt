@@ -16,7 +16,8 @@ class EntryValidatorTest {
         email: String = "",
         phone: String = "",
         password: String = "secret",
-    ) = EntryDraft(service, username, email, phone, password)
+        pin: String = "",
+    ) = EntryDraft(service, username, email, phone, password, pin)
 
     private fun valid(d: EntryDraft): ValidatedEntry = when (val r = EntryValidator.validate(d)) {
         is ValidationResult.Valid -> r.entry
@@ -233,8 +234,11 @@ class EntryValidatorTest {
 
     // ---- password ----------------------------------------------------------------------------
 
-    @Test fun `password empty is required`() =
-        assertOnlyError(draft(username = "u", password = ""), EntryField.PASSWORD, ValidationError.PASSWORD_REQUIRED)
+    @Test fun `password empty is stored as null when a PIN is filled`() {
+        val e = valid(draft(username = "u", password = "", pin = "1234"))
+        assertNull(e.password)
+        assertEquals("1234", e.pin)
+    }
 
     @Test fun `password leading and trailing spaces are preserved exactly`() {
         assertEquals("  pa ss  ", valid(draft(username = "u", password = "  pa ss  ")).password)
@@ -262,6 +266,72 @@ class EntryValidatorTest {
             ValidationError.PASSWORD_TOO_LONG,
         )
 
+    // ---- secret: password and/or PIN (v3-features.md §1) -------------------------------------
+
+    @Test fun `password only is valid and pin is null`() {
+        val e = valid(draft(username = "u", password = "pw", pin = ""))
+        assertEquals("pw", e.password)
+        assertNull(e.pin)
+    }
+
+    @Test fun `PIN only is valid`() {
+        val e = valid(draft(username = "u", password = "", pin = "123456"))
+        assertNull(e.password)
+        assertEquals("123456", e.pin)
+    }
+
+    @Test fun `password and PIN both filled is valid`() {
+        val e = valid(draft(username = "u", password = "pw", pin = "9876"))
+        assertEquals("pw", e.password)
+        assertEquals("9876", e.pin)
+    }
+
+    @Test fun `neither password nor PIN is one shared error`() =
+        assertOnlyError(draft(username = "u", password = "", pin = ""), EntryField.SECRET, ValidationError.SECRET_REQUIRED)
+
+    @Test fun `PIN 3 digits is invalid`() =
+        assertOnlyError(draft(username = "u", pin = "123"), EntryField.PIN, ValidationError.PIN_INVALID)
+
+    @Test fun `PIN 4 digits is valid`() {
+        assertEquals("1234", valid(draft(username = "u", password = "", pin = "1234")).pin)
+    }
+
+    @Test fun `PIN 12 digits is valid`() {
+        assertEquals("123456789012", valid(draft(username = "u", password = "", pin = "123456789012")).pin)
+    }
+
+    @Test fun `PIN 13 digits is invalid`() =
+        assertOnlyError(draft(username = "u", pin = "1234567890123"), EntryField.PIN, ValidationError.PIN_INVALID)
+
+    @Test fun `PIN with letters is invalid`() =
+        assertOnlyError(draft(username = "u", pin = "12a4"), EntryField.PIN, ValidationError.PIN_INVALID)
+
+    @Test fun `PIN with spaces is invalid and never trimmed`() {
+        listOf(" 1234", "1234 ", "12 34", "    ").forEach {
+            assertEquals("for '$it'", mapOf(EntryField.PIN to ValidationError.PIN_INVALID), errors(draft(username = "u", pin = it)))
+        }
+    }
+
+    @Test fun `PIN with other characters or non-ASCII digits is invalid`() {
+        listOf("12-34", "+1234", "1234.", "١٢٣٤", "１２３４").forEach {
+            assertEquals("for '$it'", mapOf(EntryField.PIN to ValidationError.PIN_INVALID), errors(draft(username = "u", pin = it)))
+        }
+    }
+
+    @Test fun `PIN leading zeros are preserved`() {
+        assertEquals("0042", valid(draft(username = "u", password = "", pin = "0042")).pin)
+    }
+
+    @Test fun `invalid PIN alone satisfies the secret rule and reports only the PIN error`() =
+        assertOnlyError(draft(username = "u", password = "", pin = "12"), EntryField.PIN, ValidationError.PIN_INVALID)
+
+    @Test fun `password too long is reported even when a PIN is valid`() =
+        assertOnlyError(
+            draft(username = "u", password = str(513, 'x'), pin = "1234"),
+            EntryField.PASSWORD,
+            ValidationError.PASSWORD_TOO_LONG,
+        )
+
     // ---- multiple errors ---------------------------------------------------------------------
 
     @Test fun `all errors are reported together`() {
@@ -270,7 +340,7 @@ class EntryValidatorTest {
             mapOf(
                 EntryField.SERVICE to ValidationError.SERVICE_REQUIRED,
                 EntryField.IDENTITY to ValidationError.IDENTITY_REQUIRED,
-                EntryField.PASSWORD to ValidationError.PASSWORD_REQUIRED,
+                EntryField.SECRET to ValidationError.SECRET_REQUIRED,
             ),
             e,
         )
@@ -278,7 +348,7 @@ class EntryValidatorTest {
 
     @Test fun `field errors combine`() {
         val e = errors(
-            draft(service = str(65), username = str(129), email = "x", phone = "1", password = str(513)),
+            draft(service = str(65), username = str(129), email = "x", phone = "1", password = str(513), pin = "1"),
         )
         assertEquals(
             mapOf(
@@ -287,6 +357,7 @@ class EntryValidatorTest {
                 EntryField.EMAIL to ValidationError.EMAIL_INVALID,
                 EntryField.PHONE to ValidationError.PHONE_INVALID,
                 EntryField.PASSWORD to ValidationError.PASSWORD_TOO_LONG,
+                EntryField.PIN to ValidationError.PIN_INVALID,
             ),
             e,
         )
@@ -300,12 +371,15 @@ class EntryValidatorTest {
 
     // ---- secrets never leak through toString -------------------------------------------------
 
-    @Test fun `toString never contains the password`() {
+    @Test fun `toString never contains the password or PIN`() {
         val pw = "hunter2-SECRET"
-        val d = draft(username = "u", password = pw)
+        val pin = "73915624"
+        val d = draft(username = "u", password = pw, pin = pin)
         val v = valid(d)
-        val entry = Entry(1, "Google", "u", null, null, pw, 0L, 0L)
-        listOf(d.toString(), v.toString(), entry.toString(), EntryValidator.validate(d).toString())
-            .forEach { assertFalse("leaked in: $it", it.contains(pw)) }
+        val entry = Entry(1, "Google", "u", null, null, pw, 0L, 0L, pin = pin)
+        listOf(d.toString(), v.toString(), entry.toString(), EntryValidator.validate(d).toString()).forEach {
+            assertFalse("leaked in: $it", it.contains(pw))
+            assertFalse("leaked in: $it", it.contains(pin))
+        }
     }
 }

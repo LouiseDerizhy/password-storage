@@ -56,6 +56,7 @@ public class EntryRepository(
                 email = entry.email,
                 phone = entry.phone,
                 password = entry.password,
+                pin = entry.pin,
                 createdAt = now,
                 updatedAt = now,
             ),
@@ -71,6 +72,7 @@ public class EntryRepository(
             email = entry.email,
             phone = entry.phone,
             password = entry.password,
+            pin = entry.pin,
             updatedAt = clock(),
         ) == 1
     }
@@ -91,6 +93,7 @@ public class EntryRepository(
                 email = row.entry.email,
                 phone = row.entry.phone,
                 password = row.entry.password,
+                pin = row.entry.pin,
                 createdAt = row.createdAt,
                 updatedAt = row.updatedAt,
             )
@@ -119,4 +122,5 @@ internal fun EntryEntity.toDomain(): Entry = Entry(
     createdAt = createdAt,
     updatedAt = updatedAt,
     sortOrder = sortOrder,
+    pin = pin,
 )

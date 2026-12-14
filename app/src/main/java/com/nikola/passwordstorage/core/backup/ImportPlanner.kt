@@ -53,7 +53,7 @@ public object ImportPlanner {
         var invalid = 0
         for (e in payload.entries) {
             val result = EntryValidator.validate(
-                EntryDraft(e.service, e.username.orEmpty(), e.email.orEmpty(), e.phone.orEmpty(), e.password),
+                EntryDraft(e.service, e.username.orEmpty(), e.email.orEmpty(), e.phone.orEmpty(), e.password.orEmpty()),
             )
             when (result) {
                 is ValidationResult.Valid -> valid += e to ImportedEntry(result.entry, e.createdAt, e.updatedAt)
@@ -85,12 +85,12 @@ public object ImportPlanner {
         val username: String?,
         val email: String?,
         val phone: String?,
-        val password: String,
+        val password: String?,
     ) {
         override fun toString(): String = "DuplicateKey(<redacted>)"
 
         companion object {
-            fun of(service: String, username: String?, email: String?, phone: String?, password: String) =
+            fun of(service: String, username: String?, email: String?, phone: String?, password: String?) =
                 DuplicateKey(service.lowercase(Locale.ROOT), username, email, phone, password)
 
             fun of(e: ValidatedEntry) = of(e.service, e.username, e.email, e.phone, e.password)

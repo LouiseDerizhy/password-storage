@@ -90,7 +90,7 @@ public data class ExportEntry(
     val username: String?,
     val email: String?,
     val phone: String?,
-    val password: String,
+    val password: String?,
     val createdAt: Long,
     val updatedAt: Long,
     val sortOrder: Int,

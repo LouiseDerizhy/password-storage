@@ -142,7 +142,7 @@ public fun EditEntryScreen(
                 kind = VaultFieldKind.Phone,
             )
             Field(
-                EditField.PASSWORD, R.string.field_password, state.draft.password, errors[EntryField.PASSWORD], onEvent,
+                EditField.PASSWORD, R.string.field_password, state.draft.password, errors[EntryField.PASSWORD] ?: errors[EntryField.SECRET], onEvent,
                 kind = VaultFieldKind.Password,
                 imeAction = ImeAction.Done,
                 keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
@@ -195,8 +195,9 @@ private fun ValidationError.messageRes(): Int = when (this) {
     ValidationError.USERNAME_TOO_LONG -> R.string.error_max_128
     ValidationError.EMAIL_INVALID -> R.string.error_email_invalid
     ValidationError.PHONE_INVALID -> R.string.error_phone_invalid
-    ValidationError.PASSWORD_REQUIRED -> R.string.error_password_required
+    ValidationError.SECRET_REQUIRED -> R.string.error_password_required
     ValidationError.PASSWORD_TOO_LONG -> R.string.error_max_512
+    ValidationError.PIN_INVALID -> R.string.error_pin_invalid
 }
 
 // ---- Previews: add, edit with errors, discard dialog; dark / light / 2x font ---------------------

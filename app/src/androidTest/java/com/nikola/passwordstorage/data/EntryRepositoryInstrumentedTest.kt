@@ -87,6 +87,46 @@ class EntryRepositoryInstrumentedTest {
         assertEquals(5_000, e.updatedAt)
     }
 
+    // ---- password and/or PIN (v3-features.md §1) ----------------------------------------------
+
+    @Test fun pinOnlyEntryRoundTripsWithNullPassword() = runBlocking {
+        val id = repo.insert(ValidatedEntry("Bank card", "card", null, null, password = null, pin = "0042"))
+        val e = repo.getById(id)!!
+        assertNull(e.password)
+        assertEquals("0042", e.pin) // leading zeros kept
+    }
+
+    @Test fun passwordAndPinBothRoundTrip() = runBlocking {
+        val id = repo.insert(ValidatedEntry("Bank", "me", null, null, password = " pw ", pin = "123456789012"))
+        val e = repo.getById(id)!!
+        assertEquals(" pw ", e.password)
+        assertEquals("123456789012", e.pin)
+    }
+
+    @Test fun updateCanSwitchBetweenPasswordAndPin() = runBlocking {
+        val id = repo.insert(entry("Bank"))
+        assertTrue(repo.update(id, ValidatedEntry("Bank", "user", null, null, password = null, pin = "9876")))
+        repo.getById(id)!!.let {
+            assertNull(it.password)
+            assertEquals("9876", it.pin)
+        }
+        assertTrue(repo.update(id, ValidatedEntry("Bank", "user", null, null, password = "back", pin = null)))
+        repo.getById(id)!!.let {
+            assertEquals("back", it.password)
+            assertNull(it.pin)
+        }
+    }
+
+    @Test fun emptyPasswordAndPinAreStoredAsNullNeverEmptyString() = runBlocking {
+        val validated = EntryValidator.validate(EntryDraft("Bank", "me", "", "", password = "", pin = "1234"))
+        repo.insert((validated as ValidationResult.Valid).entry)
+        val db = holder.database.value!!.openHelper.readableDatabase
+        db.query("SELECT COUNT(*) FROM entries WHERE password = '' OR pin = ''").use { c ->
+            c.moveToFirst()
+            assertEquals(0, c.getInt(0))
+        }
+    }
+
     @Test fun getByIdMissingReturnsNull() = runBlocking {
         assertNull(repo.getById(42))
     }
