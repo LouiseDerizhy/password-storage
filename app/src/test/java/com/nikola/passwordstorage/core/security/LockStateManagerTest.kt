@@ -48,8 +48,12 @@ class LockStateManagerTest {
             return if (ok) PinUnlockResult.Success(SecretBytes(newDek())) else PinUnlockResult.WrongPin(AEADBadTagException())
         }
 
-        override suspend fun unlockWithBiometricCipher(authenticatedCipher: Cipher) =
-            BiometricUnlockResult.Success(SecretBytes(newDek()))
+        var biometricDekByte: Byte? = null
+
+        override suspend fun unlockWithBiometricCipher(authenticatedCipher: Cipher): BiometricUnlockResult {
+            val other = biometricDekByte ?: return BiometricUnlockResult.Success(SecretBytes(newDek()))
+            return BiometricUnlockResult.Success(SecretBytes(ByteArray(32) { other }.also { issued += it }))
+        }
 
         override suspend fun enableBiometric(dek: SecretBytes, authenticatedCipher: Cipher) {
             enabledWith = dek.copyBytes()
@@ -322,5 +326,32 @@ class LockStateManagerTest {
         }
         assertEquals(0, lockout.failedAttempts())
         assertEquals(LockState.Unlocked, manager.state.value)
+    }
+
+    // ---- export re-auth: crypto-backed biometric (security.md §6, C5) ----------------------------------
+
+    @Test fun `biometric re-auth succeeds only when the unwrapped DEK equals the held one`() = runBlocking {
+        unlocked()
+        repeat(2) { manager.verifyPin(pin("00000000")) }
+        assertEquals(PinCheckResult.Success, manager.verifyBiometric(cipher))
+        assertEquals("success resets the counter", 0, lockout.failedAttempts())
+        assertTrue("unwrapped copy wiped", keys.issued.last().all { it == 0.toByte() })
+        assertTrue("held DEK intact", keys.issued[keys.issued.size - 2].all { it == 7.toByte() })
+    }
+
+    @Test fun `biometric re-auth with a different DEK fails and is not counted`() = runBlocking {
+        unlocked()
+        keys.biometricDekByte = 9
+        assertTrue(manager.verifyBiometric(cipher) is PinCheckResult.BiometricFailed)
+        assertEquals(0, lockout.failedAttempts())
+        assertTrue(keys.issued.last().all { it == 0.toByte() })
+        assertEquals(LockState.Unlocked, manager.state.value)
+    }
+
+    @Test fun `biometric re-auth while locked never asks the keys`() = runBlocking {
+        manager.initialize()
+        val before = keys.issued.size
+        assertEquals(PinCheckResult.VaultLocked, manager.verifyBiometric(cipher))
+        assertEquals(before, keys.issued.size)
     }
 }

@@ -29,6 +29,7 @@ import com.nikola.passwordstorage.ui.changepin.ChangePinRoute
 import com.nikola.passwordstorage.ui.detail.EntryDetailRoute
 import com.nikola.passwordstorage.ui.edit.EditEntryRoute
 import com.nikola.passwordstorage.ui.edit.EditEntryViewModel
+import com.nikola.passwordstorage.ui.export.ExportRoute
 import com.nikola.passwordstorage.ui.list.VaultListRoute
 import com.nikola.passwordstorage.ui.lock.LockRoute
 import com.nikola.passwordstorage.ui.settings.SettingsRoute
@@ -115,6 +116,7 @@ public fun PasswordStorageApp(lockState: LockState) {
                 SettingsRoute(
                     onBack = { navController.popBackStack() },
                     onChangePin = { navController.navigate(Routes.CHANGE_PIN) { launchSingleTop = true } },
+                    onExport = { navController.navigate(Routes.EXPORT) { launchSingleTop = true } },
                     showPinChanged = pinChanged,
                     onPinChangedShown = { entry.savedStateHandle[KEY_PIN_CHANGED] = false },
                 )
@@ -129,6 +131,15 @@ public fun PasswordStorageApp(lockState: LockState) {
                         navController.getBackStackEntry(Routes.SETTINGS).savedStateHandle[KEY_PIN_CHANGED] = true
                         navController.popBackStack(Routes.SETTINGS, inclusive = false)
                     },
+                )
+            }
+        }
+        composable(Routes.EXPORT) {
+            VaultGuard(lockState) {
+                ExportRoute(
+                    onBack = { navController.popBackStack() },
+                    // The file was written (or failed): Settings shows the result.
+                    onDone = { navController.popBackStack(Routes.SETTINGS, inclusive = false) },
                 )
             }
         }

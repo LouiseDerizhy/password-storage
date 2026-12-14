@@ -10,9 +10,10 @@ internal object Routes {
     const val EDIT: String = "edit?id={id}"
     const val SETTINGS: String = "settings"
     const val CHANGE_PIN: String = "settings/change-pin"
+    const val EXPORT: String = "settings/export"
 
     /** Screens that need an unlocked vault. Reachable only while unlocked. */
-    val VAULT_ROUTES: Set<String> = setOf(LIST, DETAIL, EDIT, SETTINGS, CHANGE_PIN)
+    val VAULT_ROUTES: Set<String> = setOf(LIST, DETAIL, EDIT, SETTINGS, CHANGE_PIN, EXPORT)
 
     fun detail(id: Long): String = "entry/$id"
     fun edit(id: Long? = null): String = if (id == null) "edit" else "edit?id=$id"

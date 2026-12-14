@@ -2,6 +2,10 @@ package com.nikola.passwordstorage
 
 import android.content.Context
 import androidx.datastore.preferences.preferencesDataStore
+import com.nikola.passwordstorage.core.backup.Argon2PassphraseKdf
+import com.nikola.passwordstorage.core.backup.BackupCrypto
+import com.nikola.passwordstorage.core.backup.ExportHandoff
+import com.nikola.passwordstorage.core.backup.PassphraseGenerator
 import com.nikola.passwordstorage.core.crypto.DataStoreVaultKeyStore
 import com.nikola.passwordstorage.core.crypto.DekVault
 import com.nikola.passwordstorage.core.crypto.KeyManager
@@ -70,4 +74,12 @@ public class AppContainer(context: Context) {
     public val clipboardGuard: ClipboardGuard by lazy {
         ClipboardGuard(appContext, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate))
     }
+
+    /** Export file encryption (v2-features.md §3): Argon2id + AES-256-GCM with an export passphrase. */
+    public val backupCrypto: BackupCrypto by lazy { BackupCrypto(Argon2PassphraseKdf(PinKdf())) }
+
+    public val passphraseGenerator: PassphraseGenerator by lazy { PassphraseGenerator() }
+
+    /** Holds the finished export file while the save picker is open (the app locks meanwhile). */
+    public val exportHandoff: ExportHandoff by lazy { ExportHandoff() }
 }

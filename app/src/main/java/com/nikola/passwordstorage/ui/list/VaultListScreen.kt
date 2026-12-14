@@ -76,6 +76,7 @@ import com.nikola.passwordstorage.R
 import com.nikola.passwordstorage.domain.SortMode
 import com.nikola.passwordstorage.ui.components.MonogramAvatar
 import com.nikola.passwordstorage.ui.components.VaultSnackbarHost
+import com.nikola.passwordstorage.ui.export.ExportOutcomeSnackbar
 import com.nikola.passwordstorage.ui.components.vaultTopAppBarColors
 import com.nikola.passwordstorage.ui.theme.Dimens
 import com.nikola.passwordstorage.ui.theme.Motion
@@ -120,6 +121,8 @@ internal fun VaultListRoute(
             currentOnDeletedShown()
         }
     }
+
+    ExportOutcomeSnackbar(snackbar)
 
     VaultListScreen(
         state = state,
