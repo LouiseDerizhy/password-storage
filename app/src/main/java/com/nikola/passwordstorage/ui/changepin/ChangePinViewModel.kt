@@ -195,6 +195,7 @@ public class ChangePinViewModel internal constructor(
                 _state.update { it.copy(inputEnabled = false, message = ChangePinMessage.KeystoreFailure) }
             }
             PinCheckResult.VaultLocked -> Unit // The nav guard is leaving this screen.
+            is PinCheckResult.BiometricFailed -> Unit // Change PIN never uses biometrics.
             PinCheckResult.Success -> Unit
         }
     }

@@ -45,6 +45,7 @@ import com.nikola.passwordstorage.ui.components.VaultSnackbarHost
 import com.nikola.passwordstorage.ui.components.rememberBiometricLauncher
 import com.nikola.passwordstorage.ui.components.vaultSwitchColors
 import com.nikola.passwordstorage.ui.components.vaultTopAppBarColors
+import com.nikola.passwordstorage.ui.export.ExportOutcomeSnackbar
 import com.nikola.passwordstorage.ui.setup.SetupViewModel
 import com.nikola.passwordstorage.ui.theme.Dimens
 import com.nikola.passwordstorage.ui.theme.PasswordStorageTheme
@@ -58,6 +59,7 @@ import kotlinx.coroutines.launch
 internal fun SettingsRoute(
     onBack: () -> Unit,
     onChangePin: () -> Unit,
+    onExport: () -> Unit,
     showPinChanged: Boolean,
     onPinChangedShown: () -> Unit,
 ) {
@@ -98,11 +100,14 @@ internal fun SettingsRoute(
         }
     }
 
+    ExportOutcomeSnackbar(snackbar)
+
     SettingsScreen(
         state = state,
         onEvent = vm::onEvent,
         onBack = onBack,
         onChangePin = onChangePin,
+        onExport = onExport,
         snackbarHostState = snackbar,
     )
 }
@@ -124,6 +129,7 @@ public fun SettingsScreen(
     onEvent: (SettingsEvent) -> Unit,
     onBack: () -> Unit,
     onChangePin: () -> Unit,
+    onExport: () -> Unit,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     Scaffold(
@@ -154,13 +160,9 @@ public fun SettingsScreen(
                 )
             }
             Divider()
-            // Export / Import arrive with v2 §3–§4; listed now so the order is final.
-            SettingsItem(
-                label = stringResource(R.string.settings_export),
-                supporting = stringResource(R.string.settings_not_available),
-                onClick = null,
-            )
+            SettingsItem(label = stringResource(R.string.settings_export), onClick = onExport, chevron = true)
             Divider()
+            // Import arrives with v2 §4; listed now so the order is final.
             SettingsItem(
                 label = stringResource(R.string.settings_import),
                 supporting = stringResource(R.string.settings_not_available),
@@ -248,6 +250,7 @@ private fun SettingsPreview() {
             onEvent = {},
             onBack = {},
             onChangePin = {},
+            onExport = {},
         )
     }
 }
@@ -256,6 +259,6 @@ private fun SettingsPreview() {
 @Composable
 private fun SettingsNoBiometricsPreview() {
     PasswordStorageTheme {
-        SettingsScreen(state = SettingsUiState(), onEvent = {}, onBack = {}, onChangePin = {})
+        SettingsScreen(state = SettingsUiState(), onEvent = {}, onBack = {}, onChangePin = {}, onExport = {})
     }
 }

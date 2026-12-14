@@ -4,6 +4,7 @@ import com.nikola.passwordstorage.data.db.EntryDao
 import com.nikola.passwordstorage.data.db.EntryEntity
 import com.nikola.passwordstorage.data.db.VaultDatabaseHolder
 import com.nikola.passwordstorage.domain.Entry
+import com.nikola.passwordstorage.domain.ImportedEntry
 import com.nikola.passwordstorage.domain.SortMode
 import com.nikola.passwordstorage.domain.ValidatedEntry
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -79,6 +80,23 @@ public class EntryRepository(
 
     /** Persists a drag-and-drop result in one transaction. Unknown ids are ignored. */
     override suspend fun reorder(idsInOrder: List<Long>): Unit = withDao { it.reorder(idsInOrder) }
+
+    override suspend fun snapshot(): List<Entry> = withDao { dao -> dao.getAllCustom().map(EntryEntity::toDomain) }
+
+    override suspend fun importEntries(rows: List<ImportedEntry>, replaceAll: Boolean): Unit = withDao { dao ->
+        val entities = rows.map { row ->
+            EntryEntity(
+                service = row.entry.service,
+                username = row.entry.username,
+                email = row.entry.email,
+                phone = row.entry.phone,
+                password = row.entry.password,
+                createdAt = row.createdAt,
+                updatedAt = row.updatedAt,
+            )
+        }
+        if (replaceAll) dao.replaceAll(entities) else dao.appendAll(entities)
+    }
 
     /** Runs [block] on the open DB; a DB closed mid-call (lock race) surfaces as VaultLockedException. */
     private suspend fun <T> withDao(block: suspend (EntryDao) -> T): T {

@@ -55,6 +55,30 @@ internal abstract class EntryDao {
     @Query("UPDATE entries SET sortOrder = :sortOrder WHERE id = :id")
     protected abstract suspend fun setSortOrder(id: Long, sortOrder: Int): Int
 
+    /** Every entry in Custom order (export / import planning). */
+    @Query("SELECT * FROM entries ORDER BY sortOrder ASC, id ASC")
+    abstract suspend fun getAllCustom(): List<EntryEntity>
+
+    @Query("DELETE FROM entries")
+    protected abstract suspend fun deleteAll(): Int
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    protected abstract suspend fun insertAll(entities: List<EntryEntity>): List<Long>
+
+    /** Import Replace: delete everything, insert [entities] with sortOrder = position. One transaction. */
+    @Transaction
+    open suspend fun replaceAll(entities: List<EntryEntity>) {
+        deleteAll()
+        insertAll(entities.mapIndexed { i, e -> e.copy(id = 0, sortOrder = i) })
+    }
+
+    /** Import Merge: append [entities] after the current last position, in order. One transaction. */
+    @Transaction
+    open suspend fun appendAll(entities: List<EntryEntity>) {
+        val base = nextSortOrder()
+        insertAll(entities.mapIndexed { i, e -> e.copy(id = 0, sortOrder = base + i) })
+    }
+
     /** Custom order after a drop: sortOrder = index in [idsInOrder], all in one transaction. */
     @Transaction
     open suspend fun reorder(idsInOrder: List<Long>) {

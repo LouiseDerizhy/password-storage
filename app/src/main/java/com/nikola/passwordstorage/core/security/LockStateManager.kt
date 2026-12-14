@@ -74,6 +74,9 @@ public sealed interface PinCheckResult {
 
     /** The vault is not unlocked; nothing was checked or counted. */
     public data object VaultLocked : PinCheckResult
+
+    /** Biometric re-authentication did not prove the DEK. Not counted against the PIN lockout. */
+    public data class BiometricFailed(val cause: Throwable) : PinCheckResult
 }
 
 /**
@@ -218,6 +221,38 @@ public class LockStateManager(
         } finally {
             new.fill('\u0000')
         }
+    }
+
+    /**
+     * Re-authentication with biometrics while unlocked (export, security.md §6). Crypto-backed, not
+     * a yes/no prompt: [authenticatedCipher] (from BiometricPrompt + CryptoObject) must unwrap
+     * wrapped_bio to the very DEK this manager holds. Compared in constant time; both copies wiped.
+     * Not counted against the PIN lockout (like biometric unlock); success resets it.
+     */
+    public suspend fun verifyBiometric(authenticatedCipher: Cipher): PinCheckResult {
+        if (_state.value != LockState.Unlocked) return PinCheckResult.VaultLocked
+        val held = synchronized(sync) { dek?.let { SecretBytes(it.copyBytes()) } } ?: return PinCheckResult.VaultLocked
+        return held.use {
+            when (val r = keys.unlockWithBiometricCipher(authenticatedCipher)) {
+                is BiometricUnlockResult.Success -> r.dek.use { unwrapped ->
+                    if (constantTimeEquals(unwrapped.bytes(), held.bytes())) {
+                        lockout.recordSuccess()
+                        PinCheckResult.Success
+                    } else {
+                        PinCheckResult.BiometricFailed(IllegalStateException("Biometric key does not match the vault"))
+                    }
+                }
+                is BiometricUnlockResult.Failed -> PinCheckResult.BiometricFailed(r.cause)
+                BiometricUnlockResult.NotEnabled -> PinCheckResult.BiometricFailed(IllegalStateException("Biometric not enabled"))
+            }
+        }
+    }
+
+    private fun constantTimeEquals(a: ByteArray, b: ByteArray): Boolean {
+        if (a.size != b.size) return false
+        var diff = 0
+        for (i in a.indices) diff = diff or (a[i].toInt() xor b[i].toInt())
+        return diff == 0
     }
 
     private sealed interface CheckOutcome {

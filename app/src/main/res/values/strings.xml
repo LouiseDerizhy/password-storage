@@ -16,7 +16,7 @@
     <string name="setup_enter_title">Create a PIN</string>
     <string name="setup_enter_body">Choose 8 digits. You will enter this PIN every time you open the app.</string>
     <string name="setup_warning_label">Important</string>
-    <string name="setup_warning_body">If you forget this PIN, your passwords cannot be recovered. There is no reset and no backup. Uninstalling the app or resetting this phone also deletes them.</string>
+    <string name="setup_warning_body">If you forget this PIN, your passwords cannot be recovered. There is no reset. Uninstalling the app or resetting this phone also deletes them, unless you made an export file in Settings.</string>
     <string name="setup_confirm_title">Confirm your PIN</string>
     <string name="setup_confirm_body">Enter the same 8 digits again.</string>
     <string name="setup_error_mismatch">The PINs did not match. Start again.</string>
@@ -132,4 +132,34 @@
     <string name="error_phone_invalid">Invalid phone number</string>
     <string name="error_password_required">Password is required</string>
     <string name="error_max_512">Max 512 characters</string>
+    <!-- Export (v2-features.md §3) -->
+    <string name="export_title">Export passwords</string>
+    <string name="export_reauth_title">Confirm it\'s you</string>
+    <string name="export_reauth_body">Enter your PIN to export your passwords.</string>
+    <string name="biometric_export_title">Confirm it\'s you to export</string>
+    <string name="export_biometric_failed">Biometric check failed. Enter your PIN.</string>
+    <string name="export_warning_title">Before you export</string>
+    <string name="export_warning_body">The export file contains all your passwords, protected only by the export passphrase. Store it somewhere safe and delete it after importing on your new device. If you forget the passphrase, the file is useless.</string>
+    <string name="export_warning_lock_note">The app locks while you choose where to save the file. Unlock it afterwards to see the result.</string>
+    <string name="export_continue">Continue</string>
+    <string name="export_passphrase_title">Export passphrase</string>
+    <string name="export_passphrase_body">The file is protected only by this passphrase. Use at least 12 characters, or generate one.</string>
+    <string name="export_passphrase_label">Passphrase</string>
+    <string name="export_confirm_label">Confirm passphrase</string>
+    <string name="export_passphrase_too_short">At least 12 characters</string>
+    <string name="export_passphrase_mismatch">Passphrases don\'t match</string>
+    <string name="export_generate">Generate</string>
+    <string name="export_generated_label">Generated passphrase</string>
+    <string name="export_generated_note">Write this down. Without it the file can\'t be opened.</string>
+    <string name="export_button">Export</string>
+    <string name="export_encrypting">Encrypting your passwords…</string>
+    <string name="export_saving">Choose where to save the file.</string>
+    <string name="export_not_enough_memory">Not enough memory to encrypt the file. Close other apps and try again.</string>
+    <string name="export_failed">Export failed. Nothing was saved.</string>
+    <string name="export_write_failed">Couldn\'t save the export file.</string>
+    <string name="export_cancelled">Export cancelled. Nothing was saved.</string>
+    <plurals name="export_done">
+        <item quantity="one">Exported %d password</item>
+        <item quantity="other">Exported %d passwords</item>
+    </plurals>
 </resources>
