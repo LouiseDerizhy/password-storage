@@ -69,6 +69,8 @@ This file is a binding spec, same priority as `security.md`. If anything here co
 
 ## 3. Export (encrypted JSON file)
 
+> **Superseded in part by v3:** export now writes format `version: 2` (nullable `password`, added `pin`); import accepts versions 1 and 2. See `v3-features.md` §3. The format below is version 1.
+
 ### Key decision: export key is a dedicated **export passphrase**, NOT the PIN and NOT biometrics
 - **Biometrics cannot encrypt a portable file.** The biometric key lives in this phone's Keystore and is non-exportable; a new phone cannot decrypt anything encrypted with it. Biometric is used only to **authorize** the export action.
 - **The PIN is too weak for a file that leaves the device.** Inside the app, the PIN is protected by the Keystore layer + lockout. An exported file has neither: 10^8 PINs can be brute-forced offline. So the file is protected by a passphrase with real entropy.

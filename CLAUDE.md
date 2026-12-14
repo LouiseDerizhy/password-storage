@@ -12,10 +12,11 @@ Read and obey every imported rule file below. They are not suggestions.
 @docs/rules/ui-design.md
 @docs/rules/workflow.md
 @docs/rules/v2-features.md
+@docs/rules/v3-features.md
 
 ---
 
-## Product scope (v1 + v2)
+## Product scope (v1 + v2 + v3)
 
 ### Screens
 1. **Setup PIN** (first launch only) — enter 8-digit PIN, confirm it, then offer "Enable biometric unlock?" (opt-in). Weak PINs are rejected (v2-features.md §1).
@@ -32,10 +33,11 @@ Read and obey every imported rule file below. They are not suggestions.
 | Field | Required | Notes |
 |---|---|---|
 | `service` | **Yes** | Display name, e.g. "Google". Label in UI: **Service**. |
-| `username` | Conditional | At least one of username / email / phone must be filled. |
+| `username` | Conditional | At least one of username / email / phone must be filled. Label in UI: **Username / ID** (property, column and export key stay `username`). |
 | `email` | Conditional | Validated format if filled. |
 | `phone` | Conditional | Validated format if filled. |
-| `password` | **Yes** | Never trimmed. Never logged. |
+| `password` | Conditional | At least one of password / PIN must be filled (both allowed). Max 512. Never trimmed. Never logged. |
+| `pin` | Conditional | Digits only, 4–12. Never trimmed (leading zeros kept). Never logged. Masked as 6 fixed dots (v3-features.md §1). |
 | `createdAt`, `updatedAt` | Auto | Epoch millis. |
 | `sortOrder` | Auto | Position in `Custom order` sorting. New entries go last. Not shown in the UI. |
 
