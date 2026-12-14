@@ -77,6 +77,7 @@
     <string name="settings_export">Export passwords</string>
     <string name="settings_import">Import passwords</string>
     <string name="settings_lock_now">Lock now</string>
+    <string name="settings_credit" translatable="false">© 2026 Louise Derizhy</string>
     <string name="settings_biometric_unavailable">Biometric unlock is not available right now.</string>
     <string name="settings_biometric_enabled">Biometric unlock turned on</string>
     <string name="settings_biometric_disabled">Biometric unlock turned off</string>

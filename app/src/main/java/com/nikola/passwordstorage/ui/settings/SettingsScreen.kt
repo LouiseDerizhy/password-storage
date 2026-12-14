@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -175,6 +176,7 @@ public fun SettingsScreen(
             SettingsItem(label = stringResource(R.string.settings_import), onClick = onImport, chevron = true)
             Divider()
             SettingsItem(label = stringResource(R.string.settings_lock_now), onClick = { onEvent(SettingsEvent.LockNow) })
+            Credit()
         }
     }
 }
@@ -210,6 +212,20 @@ private fun SettingsItem(label: String, onClick: (() -> Unit)?, supporting: Stri
             )
         }
     }
+}
+
+/** Author credit under the last item: Caption, secondary gray (≥ 4.5:1), no decoration. */
+@Composable
+private fun Credit() {
+    Text(
+        text = stringResource(R.string.settings_credit),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Dimens.ScreenPaddingH, vertical = Dimens.SectionGap),
+    )
 }
 
 /** The whole row toggles; TalkBack reads it as one switch with its label. */
