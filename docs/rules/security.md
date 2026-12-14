@@ -58,5 +58,18 @@ Biometric path (only if user opted in):
 
 ## 5. Things you must tell the user instead of silently deciding
 - Forgetting the PIN = all data is unrecoverable (by design). The setup screen must state this plainly.
-- Losing/resetting the phone = all data gone (no backup in v1). Surface this as a known limitation, don't hide it.
+- Losing/resetting the phone = all data gone, unless the user made an export file (§6) and still knows its passphrase. There is no automatic backup. Surface this as a known limitation, don't hide it.
 - If any requested change weakens this file's rules, STOP and ask before implementing.
+
+## 6. Export file
+Details and file format: `v2-features.md` §3–§5. The rules here are binding.
+- **The export key is a dedicated export passphrase, never the PIN and never biometrics.**
+  - Biometrics cannot protect a portable file: `bio_wrap` is a non-exportable Keystore key, so nothing encrypted with it can be opened on another device. Biometrics may only **authorize** an export.
+  - The PIN is too weak for a file that leaves the device: in the app it is protected by the `device_wrap` layer and the lockout (§3); a file has neither, and 10^8 PINs can be brute-forced offline.
+  - The passphrase: minimum 12 characters, or the generated one (5 × 4 Crockford Base32 characters, 100 bits, `SecureRandom`).
+- Export key = `Argon2id(passphrase, salt[16 bytes])` → 32 bytes, params heavier than unlock (128 MiB / 4 iterations; fallback 64 MiB / 6), the params actually used are written in the file header. Payload = AES-256-GCM with a fresh 12-byte IV; AAD = the canonical header bytes, so any header change makes decryption fail.
+- **Re-authenticate before every export** (biometric if enabled, else PIN), even though the vault is unlocked — prevents a grab-the-unlocked-phone export.
+- The file is written only to the location the user picks (Storage Access Framework). No temp or cache files, no storage permissions.
+- System backup stays disabled (§4): the export file, made on purpose by the user, is the only way data leaves the device.
+- Import treats the file as hostile input: size cap, strict parsing, KDF params checked against bounds before deriving.
+- Never log the passphrase, file contents or decrypted payload. Zero plaintext, key bytes and passphrase arrays after use (the passphrase passing through a `TextField` `String` is an accepted limitation).

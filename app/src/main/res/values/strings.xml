@@ -44,8 +44,61 @@
     <string name="biometric_use_pin">Use PIN</string>
     <string name="biometric_cancel">Cancel</string>
 
-    <!-- Placeholders until the screens are built. -->
-    <string name="placeholder_list">Vault (list coming next).</string>
-    <string name="placeholder_detail">Entry detail (coming next).</string>
-    <string name="placeholder_edit">Add / edit entry (coming next).</string>
+    <!-- Common -->
+    <string name="action_back">Back</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_copy">Copy %1$s</string>
+    <string name="copied_snackbar">Copied. Clears in 30s.</string>
+
+    <!-- Vault list -->
+    <string name="list_more_options">More options</string>
+    <string name="list_lock_now">Lock now</string>
+    <string name="list_biometric_unlock">Biometric unlock</string>
+    <string name="list_add_entry">Add entry</string>
+    <string name="list_open_entry">Open %1$s</string>
+    <string name="list_empty_title">No passwords yet</string>
+    <string name="list_empty_body">Tap + to add your first one.</string>
+    <string name="list_deleted_snackbar">Deleted</string>
+    <string name="list_biometric_unavailable">Biometric unlock is not available right now.</string>
+    <string name="list_biometric_enabled">Biometric unlock turned on</string>
+    <string name="list_biometric_disabled">Biometric unlock turned off</string>
+    <string name="list_load_failed">The vault could not be read. Lock and unlock to try again.</string>
+
+    <!-- Entry fields (labels) -->
+    <string name="field_service">Service</string>
+    <string name="field_username">Username</string>
+    <string name="field_email">Email</string>
+    <string name="field_phone">Phone number</string>
+    <string name="field_password">Password</string>
+
+    <!-- Entry detail -->
+    <string name="detail_edit">Edit</string>
+    <string name="detail_delete">Delete</string>
+    <string name="detail_show_password">Show password</string>
+    <string name="detail_hide_password">Hide password</string>
+    <string name="detail_password_hidden">Password hidden</string>
+    <string name="detail_delete_title">Delete \"%1$s\"?</string>
+    <string name="detail_delete_body">This entry will be permanently removed. This can\'t be undone.</string>
+    <string name="detail_delete_confirm">Delete</string>
+    <string name="detail_delete_failed">The entry could not be deleted. Try again.</string>
+
+    <!-- Add / edit entry -->
+    <string name="edit_title_add">Add entry</string>
+    <string name="edit_title_edit">Edit entry</string>
+    <string name="edit_save">Save</string>
+    <string name="edit_save_failed">The entry could not be saved. Try again.</string>
+    <string name="edit_discard_title">Discard changes?</string>
+    <string name="edit_discard_body">Your changes to this entry will be lost.</string>
+    <string name="edit_discard_confirm">Discard</string>
+    <string name="edit_keep_editing">Keep editing</string>
+
+    <!-- Validation errors (data-and-validation.md) -->
+    <string name="error_service_required">Service is required</string>
+    <string name="error_max_64">Max 64 characters</string>
+    <string name="error_identity_required">Fill in at least one: username, email, or phone number</string>
+    <string name="error_max_128">Max 128 characters</string>
+    <string name="error_email_invalid">Invalid email address</string>
+    <string name="error_phone_invalid">Invalid phone number</string>
+    <string name="error_password_required">Password is required</string>
+    <string name="error_max_512">Max 512 characters</string>
 </resources>

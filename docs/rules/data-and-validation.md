@@ -12,11 +12,20 @@ data class EntryEntity(
     val password: String,
     val createdAt: Long,
     val updatedAt: Long,
+    @ColumnInfo(defaultValue = "0") val sortOrder: Int = 0,
 )
 ```
 - Whole DB file is encrypted by SQLCipher with the DEK → no per-field encryption needed.
 - Empty optional fields are stored as `null`, never `""`.
-- Duplicate service names ARE allowed (e.g. two Google accounts). List ordering: `service COLLATE NOCASE ASC`, then `updatedAt DESC`.
+- Duplicate service names ARE allowed (e.g. two Google accounts).
+- **Schema version: 2.** v1 → v2 adds `sortOrder INTEGER NOT NULL DEFAULT 0` via an explicit `MIGRATION_1_2`, which sets `sortOrder` to the alphabetical rank (0-based) so Custom order starts identical to A → Z (`v2-features.md` §2). `defaultValue` on the entity must match the migration's `DEFAULT 0`, or Room's schema check fails.
+- `sortOrder` for a new entry = `MAX(sortOrder) + 1` (0 for an empty table), so it lands last in Custom order. Deleting leaves gaps; order is relative.
+- List ordering depends on the sort mode (`SortMode`, persisted in DataStore, default `ALPHA_ASC`); `id ASC` is always the final tie-breaker:
+  | Mode | ORDER BY |
+  |---|---|
+  | `ALPHA_ASC` | `service COLLATE NOCASE ASC, updatedAt DESC, id ASC` |
+  | `ALPHA_DESC` | `service COLLATE NOCASE DESC, updatedAt DESC, id ASC` |
+  | `CUSTOM` | `sortOrder ASC, id ASC` |
 - Room `exportSchema = true`, schemas committed. Every schema change needs a Migration — never `fallbackToDestructiveMigration` (that would wipe the vault).
 
 ## Validation (`EntryValidator`, pure Kotlin, 100% unit-tested)

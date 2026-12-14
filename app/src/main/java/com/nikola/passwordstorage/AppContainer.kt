@@ -15,6 +15,7 @@ import com.nikola.passwordstorage.core.security.LockoutPolicy
 import com.nikola.passwordstorage.data.db.DbFactory
 import com.nikola.passwordstorage.data.db.VaultDatabaseHolder
 import com.nikola.passwordstorage.data.repo.EntryRepository
+import com.nikola.passwordstorage.data.repo.EntryStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -41,7 +42,7 @@ public class AppContainer(context: Context) {
         VaultDatabaseHolder(opener = { dek -> DbFactory.open(appContext, dek) })
     }
 
-    public val entryRepository: EntryRepository by lazy { EntryRepository(databaseHolder) }
+    public val entryRepository: EntryStore by lazy { EntryRepository(databaseHolder) }
 
     public val lockoutPolicy: LockoutPolicy by lazy {
         LockoutPolicy(
