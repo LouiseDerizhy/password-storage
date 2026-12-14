@@ -169,7 +169,7 @@ private fun vaultFieldColors() = OutlinedTextFieldDefaults.colors(
 
 /** Adds IME_FLAG_NO_PERSONALIZED_LEARNING to every text-input session started inside [content]. */
 @Composable
-private fun NoPersonalizedLearning(content: @Composable () -> Unit) {
+internal fun NoPersonalizedLearning(content: @Composable () -> Unit) {
     InterceptPlatformTextInput(
         interceptor = { request, nextHandler ->
             val modified = PlatformTextInputMethodRequest { outAttributes ->

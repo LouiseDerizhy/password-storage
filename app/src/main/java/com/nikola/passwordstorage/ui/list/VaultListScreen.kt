@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.activity.compose.BackHandler
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -66,6 +67,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -76,6 +81,7 @@ import com.nikola.passwordstorage.App
 import com.nikola.passwordstorage.R
 import com.nikola.passwordstorage.domain.SortMode
 import com.nikola.passwordstorage.ui.components.MonogramAvatar
+import com.nikola.passwordstorage.ui.components.SearchField
 import com.nikola.passwordstorage.ui.components.VaultSnackbarHost
 import com.nikola.passwordstorage.ui.export.ExportOutcomeSnackbar
 import com.nikola.passwordstorage.ui.components.vaultTopAppBarColors
@@ -169,17 +175,62 @@ public fun VaultListScreen(
     }
     val view = LocalView.current
 
+    // Back while searching closes search first; it never leaves the app from here.
+    BackHandler(enabled = state.searchActive) { onEvent(VaultListEvent.CloseSearch) }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.app_name)) },
-                colors = vaultTopAppBarColors(),
-                actions = {
-                    SortMenu(state.sortMode) { onEvent(VaultListEvent.SelectSort(it)) }
-                    OverflowMenu(onOpenSettings)
-                },
-            )
+            Column {
+                if (state.searchActive) {
+                    TopAppBar(
+                        navigationIcon = {
+                            IconButton(onClick = { onEvent(VaultListEvent.CloseSearch) }) {
+                                Icon(
+                                    painterResource(R.drawable.ic_arrow_back_outlined),
+                                    contentDescription = stringResource(R.string.search_close),
+                                )
+                            }
+                        },
+                        title = {
+                            SearchField(
+                                query = state.query,
+                                onQueryChange = { onEvent(VaultListEvent.QueryChanged(it)) },
+                                modifier = Modifier.fillMaxWidth(),
+                                // Coming back from an entry with a query: don't pop the keyboard up again.
+                                requestFocus = state.query.isEmpty(),
+                            )
+                        },
+                        colors = vaultTopAppBarColors(),
+                        actions = {
+                            SortMenu(state.sortMode) { onEvent(VaultListEvent.SelectSort(it)) }
+                        },
+                    )
+                    if (state.showClearToReorder) {
+                        Text(
+                            text = stringResource(R.string.search_clear_to_reorder),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.background)
+                                .padding(horizontal = Dimens.ScreenPaddingH, vertical = Dimens.Grid),
+                        )
+                    }
+                } else {
+                    TopAppBar(
+                        title = { Text(stringResource(R.string.app_name)) },
+                        colors = vaultTopAppBarColors(),
+                        actions = {
+                            IconButton(onClick = { onEvent(VaultListEvent.OpenSearch) }) {
+                                Icon(painterResource(R.drawable.ic_search_outlined), contentDescription = stringResource(R.string.list_search))
+                            }
+                            SortMenu(state.sortMode) { onEvent(VaultListEvent.SelectSort(it)) }
+                            OverflowMenu(onOpenSettings)
+                        },
+                    )
+                }
+            }
         },
         floatingActionButton = {
             AnimatedVisibility(
@@ -213,6 +264,7 @@ public fun VaultListScreen(
                 body = stringResource(R.string.list_empty_body),
                 modifier = Modifier.padding(innerPadding),
             )
+            state.noResults -> NoResults(state.appliedQuery.trim(), Modifier.padding(innerPadding))
             else -> LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
@@ -396,7 +448,7 @@ private fun EntryRowItem(
         MonogramAvatar(row.service)
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.Grid / 2)) {
             Text(
-                text = row.service,
+                text = row.service.withHighlight(row.highlight),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 2,
@@ -447,6 +499,33 @@ private fun View.dragHaptic(start: Boolean) {
         else -> HapticFeedbackConstants.CLOCK_TICK
     }
     performHapticFeedback(constant)
+}
+
+/** The matched part in SemiBold; no color (monochrome). Out-of-range highlights are ignored. */
+private fun String.withHighlight(range: IntRange?): AnnotatedString {
+    if (range == null || range.isEmpty() || range.first < 0 || range.last >= length) return AnnotatedString(this)
+    return buildAnnotatedString {
+        append(this@withHighlight)
+        addStyle(SpanStyle(fontWeight = FontWeight.SemiBold), range.first, range.last + 1)
+    }
+}
+
+/** `No results for "<query>"`, a centered caption. */
+@Composable
+private fun NoResults(query: String, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(horizontal = Dimens.ScreenPaddingH),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = stringResource(R.string.search_no_results, query),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+    }
 }
 
 @Composable
@@ -508,7 +587,7 @@ private val sampleRows = listOf(
 private fun VaultListPreview() {
     PasswordStorageTheme {
         VaultListScreen(
-            state = VaultListUiState(loading = false, rows = sampleRows),
+            state = VaultListUiState(loading = false, rows = sampleRows, totalCount = sampleRows.size),
             onEvent = {},
             onOpenEntry = {},
             onAddEntry = {},
@@ -532,7 +611,73 @@ private fun VaultListEmptyPreview() {
 private fun VaultListCustomPreview() {
     PasswordStorageTheme {
         VaultListScreen(
-            state = VaultListUiState(loading = false, rows = sampleRows, sortMode = SortMode.CUSTOM),
+            state = VaultListUiState(loading = false, rows = sampleRows, sortMode = SortMode.CUSTOM, totalCount = sampleRows.size),
+            onEvent = {},
+            onOpenEntry = {},
+            onAddEntry = {},
+            onOpenSettings = {},
+        )
+    }
+}
+
+@PreviewLightDark
+@Preview(name = "Searching, font scale 2.0", fontScale = 2f)
+@Composable
+private fun VaultListSearchPreview() {
+    PasswordStorageTheme {
+        VaultListScreen(
+            state = VaultListUiState(
+                loading = false,
+                rows = listOf(sampleRows[1].copy(highlight = 0 until 3), sampleRows[2].copy(highlight = 0 until 3)),
+                totalCount = sampleRows.size,
+                searchActive = true,
+                query = "goo",
+                appliedQuery = "goo",
+            ),
+            onEvent = {},
+            onOpenEntry = {},
+            onAddEntry = {},
+            onOpenSettings = {},
+        )
+    }
+}
+
+@PreviewLightDark
+@Preview(name = "Search in Custom order, font scale 2.0", fontScale = 2f)
+@Composable
+private fun VaultListSearchCustomPreview() {
+    PasswordStorageTheme {
+        VaultListScreen(
+            state = VaultListUiState(
+                loading = false,
+                rows = listOf(sampleRows[3].copy(highlight = 5 until 9)),
+                sortMode = SortMode.CUSTOM,
+                totalCount = sampleRows.size,
+                searchActive = true,
+                query = "gram",
+                appliedQuery = "gram",
+            ),
+            onEvent = {},
+            onOpenEntry = {},
+            onAddEntry = {},
+            onOpenSettings = {},
+        )
+    }
+}
+
+@PreviewLightDark
+@Preview(name = "No results, font scale 2.0", fontScale = 2f)
+@Composable
+private fun VaultListNoResultsPreview() {
+    PasswordStorageTheme {
+        VaultListScreen(
+            state = VaultListUiState(
+                loading = false,
+                totalCount = sampleRows.size,
+                searchActive = true,
+                query = "zzz",
+                appliedQuery = "zzz",
+            ),
             onEvent = {},
             onOpenEntry = {},
             onAddEntry = {},
