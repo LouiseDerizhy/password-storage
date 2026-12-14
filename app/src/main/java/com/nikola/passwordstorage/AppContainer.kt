@@ -5,6 +5,8 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.nikola.passwordstorage.core.backup.Argon2PassphraseKdf
 import com.nikola.passwordstorage.core.backup.BackupCrypto
 import com.nikola.passwordstorage.core.backup.ExportHandoff
+import com.nikola.passwordstorage.core.backup.ImportExecutor
+import com.nikola.passwordstorage.core.backup.ImportHandoff
 import com.nikola.passwordstorage.core.backup.PassphraseGenerator
 import com.nikola.passwordstorage.core.crypto.DataStoreVaultKeyStore
 import com.nikola.passwordstorage.core.crypto.DekVault
@@ -82,4 +84,10 @@ public class AppContainer(context: Context) {
 
     /** Holds the finished export file while the save picker is open (the app locks meanwhile). */
     public val exportHandoff: ExportHandoff by lazy { ExportHandoff() }
+
+    /** Holds the picked, checked import file while the app is locked by the open picker. */
+    public val importHandoff: ImportHandoff by lazy { ImportHandoff() }
+
+    /** Writes an import plan in one DB transaction (v2-features.md §4.8). */
+    public val importExecutor: ImportExecutor by lazy { ImportExecutor(entryRepository, sortModeStore) }
 }

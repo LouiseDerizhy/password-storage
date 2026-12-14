@@ -60,6 +60,7 @@ internal fun SettingsRoute(
     onBack: () -> Unit,
     onChangePin: () -> Unit,
     onExport: () -> Unit,
+    onImport: () -> Unit,
     showPinChanged: Boolean,
     onPinChangedShown: () -> Unit,
 ) {
@@ -108,6 +109,7 @@ internal fun SettingsRoute(
         onBack = onBack,
         onChangePin = onChangePin,
         onExport = onExport,
+        onImport = onImport,
         snackbarHostState = snackbar,
     )
 }
@@ -130,6 +132,7 @@ public fun SettingsScreen(
     onBack: () -> Unit,
     onChangePin: () -> Unit,
     onExport: () -> Unit,
+    onImport: () -> Unit,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     Scaffold(
@@ -162,12 +165,7 @@ public fun SettingsScreen(
             Divider()
             SettingsItem(label = stringResource(R.string.settings_export), onClick = onExport, chevron = true)
             Divider()
-            // Import arrives with v2 §4; listed now so the order is final.
-            SettingsItem(
-                label = stringResource(R.string.settings_import),
-                supporting = stringResource(R.string.settings_not_available),
-                onClick = null,
-            )
+            SettingsItem(label = stringResource(R.string.settings_import), onClick = onImport, chevron = true)
             Divider()
             SettingsItem(label = stringResource(R.string.settings_lock_now), onClick = { onEvent(SettingsEvent.LockNow) })
         }
@@ -251,6 +249,7 @@ private fun SettingsPreview() {
             onBack = {},
             onChangePin = {},
             onExport = {},
+            onImport = {},
         )
     }
 }
@@ -259,6 +258,6 @@ private fun SettingsPreview() {
 @Composable
 private fun SettingsNoBiometricsPreview() {
     PasswordStorageTheme {
-        SettingsScreen(state = SettingsUiState(), onEvent = {}, onBack = {}, onChangePin = {}, onExport = {})
+        SettingsScreen(state = SettingsUiState(), onEvent = {}, onBack = {}, onChangePin = {}, onExport = {}, onImport = {})
     }
 }

@@ -15,6 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -24,18 +25,21 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.nikola.passwordstorage.App
 import com.nikola.passwordstorage.core.security.LockState
 import com.nikola.passwordstorage.ui.changepin.ChangePinRoute
 import com.nikola.passwordstorage.ui.detail.EntryDetailRoute
 import com.nikola.passwordstorage.ui.edit.EditEntryRoute
 import com.nikola.passwordstorage.ui.edit.EditEntryViewModel
 import com.nikola.passwordstorage.ui.export.ExportRoute
+import com.nikola.passwordstorage.ui.importing.ImportRoute
 import com.nikola.passwordstorage.ui.list.VaultListRoute
 import com.nikola.passwordstorage.ui.lock.LockRoute
 import com.nikola.passwordstorage.ui.settings.SettingsRoute
 import com.nikola.passwordstorage.ui.setup.SetupPinRoute
 import com.nikola.passwordstorage.ui.theme.Dimens
 import com.nikola.passwordstorage.ui.theme.Motion
+import kotlinx.coroutines.flow.combine
 
 /**
  * App root. The lock state decides where the user may be (see [guardNavigation]): whenever it
@@ -51,8 +55,17 @@ public fun PasswordStorageApp(lockState: LockState) {
     val navController = rememberNavController()
     val startRoute = remember { startRouteFor(lockState) }
 
+    val importHandoff = (LocalContext.current.applicationContext as App).container.importHandoff
     LaunchedEffect(lockState) {
         enforceGuard(navController, lockState)
+        if (lockState != LockState.Unlocked) return@LaunchedEffect
+        // A file picked for import (the picker usually locks the app): open the import screen on top
+        // of whatever vault screen is showing once unlocked. Its ViewModel takes the file.
+        combine(importHandoff.pending, navController.currentBackStackEntryFlow) { pending, entry ->
+            shouldOpenImport(lockState, entry.destination.route, filePending = pending != null)
+        }.collect { open ->
+            if (open) navController.navigate(Routes.IMPORT) { launchSingleTop = true }
+        }
     }
 
     val slide = with(LocalDensity.current) { Dimens.ScreenTransitionSlide.roundToPx() }
@@ -81,12 +94,15 @@ public fun PasswordStorageApp(lockState: LockState) {
         composable(Routes.LIST) { entry ->
             VaultGuard(lockState) {
                 val deleted by entry.savedStateHandle.getStateFlow(KEY_DELETED, false).collectAsStateWithLifecycle()
+                val imported by entry.savedStateHandle.getStateFlow(KEY_IMPORTED, NONE_IMPORTED).collectAsStateWithLifecycle()
                 VaultListRoute(
                     onOpenEntry = { id -> navController.navigate(Routes.detail(id)) { launchSingleTop = true } },
                     onAddEntry = { navController.navigate(Routes.edit()) { launchSingleTop = true } },
                     onOpenSettings = { navController.navigate(Routes.SETTINGS) { launchSingleTop = true } },
                     showDeleted = deleted,
                     onDeletedShown = { entry.savedStateHandle[KEY_DELETED] = false },
+                    importedCount = imported.takeIf { it != NONE_IMPORTED },
+                    onImportedShown = { entry.savedStateHandle[KEY_IMPORTED] = NONE_IMPORTED },
                 )
             }
         }
@@ -117,6 +133,7 @@ public fun PasswordStorageApp(lockState: LockState) {
                     onBack = { navController.popBackStack() },
                     onChangePin = { navController.navigate(Routes.CHANGE_PIN) { launchSingleTop = true } },
                     onExport = { navController.navigate(Routes.EXPORT) { launchSingleTop = true } },
+                    onImport = importHandoff::requestPick,
                     showPinChanged = pinChanged,
                     onPinChangedShown = { entry.savedStateHandle[KEY_PIN_CHANGED] = false },
                 )
@@ -143,6 +160,18 @@ public fun PasswordStorageApp(lockState: LockState) {
                 )
             }
         }
+        composable(Routes.IMPORT) {
+            VaultGuard(lockState) {
+                ImportRoute(
+                    onBack = { navController.popBackStack() },
+                    onDone = { count ->
+                        // v2-features.md §4.10: "Imported N passwords" on the list.
+                        navController.getBackStackEntry(Routes.LIST).savedStateHandle[KEY_IMPORTED] = count
+                        navController.popBackStack(Routes.LIST, inclusive = false)
+                    },
+                )
+            }
+        }
     }
 }
 
@@ -162,6 +191,10 @@ private fun VaultDetailDestination(navController: NavHostController, id: Long) {
 
 /** SavedStateHandle key on the LIST entry: an entry was just deleted. */
 private const val KEY_DELETED = "deleted"
+
+/** SavedStateHandle key on the LIST entry: how many entries an import just wrote. */
+private const val KEY_IMPORTED = "imported"
+private const val NONE_IMPORTED = -1
 
 /** SavedStateHandle key on the SETTINGS entry: the PIN was just changed. */
 private const val KEY_PIN_CHANGED = "pin_changed"
