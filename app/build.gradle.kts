@@ -108,6 +108,9 @@ dependencies {
     ksp(libs.androidx.room.compiler)
     implementation(libs.sqlcipher.android)
 
+    // Drag-and-drop reordering in Custom sort mode (v2-features.md §2; approved in CLAUDE.md).
+    implementation(libs.reorderable)
+
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(libs.androidx.junit)

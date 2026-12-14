@@ -42,4 +42,5 @@ public object Dimens {
 public object Motion {
     public const val SHAKE_MILLIS: Int = 200
     public const val SHORT_MILLIS: Int = 200
+    public const val DRAG_LIFT_MILLIS: Int = 150
 }
