@@ -7,6 +7,12 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import android.os.Build
+import android.view.HapticFeedbackConstants
+import android.view.View
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,7 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -51,7 +57,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -60,6 +73,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nikola.passwordstorage.App
 import com.nikola.passwordstorage.R
+import com.nikola.passwordstorage.domain.SortMode
 import com.nikola.passwordstorage.ui.components.MonogramAvatar
 import com.nikola.passwordstorage.ui.components.VaultSnackbarHost
 import com.nikola.passwordstorage.ui.components.vaultTopAppBarColors
@@ -67,6 +81,8 @@ import com.nikola.passwordstorage.ui.theme.Dimens
 import com.nikola.passwordstorage.ui.theme.Motion
 import com.nikola.passwordstorage.ui.theme.PasswordStorageTheme
 import kotlinx.coroutines.launch
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 
 /**
  * @param showDeleted true when the detail screen just deleted an entry; the "Deleted" snackbar is
@@ -85,6 +101,15 @@ internal fun VaultListRoute(
     val state by vm.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
 
+    val reorderFailed = stringResource(R.string.list_reorder_failed)
+    LaunchedEffect(vm) {
+        vm.messages.collect { message ->
+            when (message) {
+                VaultListMessage.ReorderFailed -> snackbar.showSnackbar(reorderFailed)
+            }
+        }
+    }
+
     // Shown from a remembered scope: clearing the flag must not cancel the snackbar.
     val deletedText = stringResource(R.string.list_deleted_snackbar)
     val scope = rememberCoroutineScope()
@@ -98,6 +123,7 @@ internal fun VaultListRoute(
 
     VaultListScreen(
         state = state,
+        onEvent = vm::onEvent,
         onOpenEntry = onOpenEntry,
         onAddEntry = onAddEntry,
         onOpenSettings = onOpenSettings,
@@ -109,6 +135,7 @@ internal fun VaultListRoute(
 @Composable
 public fun VaultListScreen(
     state: VaultListUiState,
+    onEvent: (VaultListEvent) -> Unit,
     onOpenEntry: (Long) -> Unit,
     onAddEntry: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -116,6 +143,13 @@ public fun VaultListScreen(
 ) {
     val listState = rememberLazyListState()
     val fabVisible = listState.fabVisibleOnScroll()
+    // Moves only the in-memory rows; the ViewModel writes once on drop.
+    val reorderState = rememberReorderableLazyListState(listState) { from, to ->
+        val fromId = from.key as? Long
+        val toId = to.key as? Long
+        if (fromId != null && toId != null) onEvent(VaultListEvent.Move(fromId, toId))
+    }
+    val view = LocalView.current
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -123,7 +157,10 @@ public fun VaultListScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.app_name)) },
                 colors = vaultTopAppBarColors(),
-                actions = { OverflowMenu(onOpenSettings) },
+                actions = {
+                    SortMenu(state.sortMode) { onEvent(VaultListEvent.SelectSort(it)) }
+                    OverflowMenu(onOpenSettings)
+                },
             )
         },
         floatingActionButton = {
@@ -167,14 +204,95 @@ public fun VaultListScreen(
                     bottom = innerPadding.calculateBottomPadding() + Dimens.ListRowHeight + Dimens.FabMargin * 2,
                 ),
             ) {
-                items(state.rows, key = { it.id }) { row ->
-                    EntryRowItem(row = row, onClick = { onOpenEntry(row.id) })
-                    HorizontalDivider(
-                        modifier = Modifier.padding(start = Dimens.ListDividerInset),
-                        thickness = Dimens.Divider,
-                        color = MaterialTheme.colorScheme.outline,
-                    )
+                itemsIndexed(state.rows, key = { _, row -> row.id }) { index, row ->
+                    ReorderableItem(reorderState, key = row.id, enabled = state.reorderable) { dragging ->
+                        val handle: (@Composable () -> Unit)? = if (state.reorderable) {
+                            {
+                                DragHandle(
+                                    Modifier.draggableHandle(
+                                        onDragStarted = {
+                                            view.dragHaptic(start = true)
+                                            onEvent(VaultListEvent.DragStarted)
+                                        },
+                                        onDragStopped = {
+                                            view.dragHaptic(start = false)
+                                            onEvent(VaultListEvent.DragEnded)
+                                        },
+                                    ),
+                                )
+                            }
+                        } else {
+                            null
+                        }
+                        Column {
+                            EntryRowItem(
+                                row = row,
+                                onClick = { onOpenEntry(row.id) },
+                                dragging = dragging,
+                                dragHandle = handle,
+                                onMoveUp = if (state.reorderable && index > 0) {
+                                    { onEvent(VaultListEvent.MoveUp(row.id)) }
+                                } else {
+                                    null
+                                },
+                                onMoveDown = if (state.reorderable && index < state.rows.lastIndex) {
+                                    { onEvent(VaultListEvent.MoveDown(row.id)) }
+                                } else {
+                                    null
+                                },
+                            )
+                            HorizontalDivider(
+                                modifier = Modifier.padding(start = Dimens.ListDividerInset),
+                                thickness = Dimens.Divider,
+                                color = MaterialTheme.colorScheme.outline,
+                            )
+                        }
+                    }
                 }
+            }
+        }
+    }
+}
+
+/** v2-features.md §2: A → Z, Z → A, Custom order; the active one has a checkmark. */
+@Composable
+private fun SortMenu(current: SortMode, onSelect: (SortMode) -> Unit) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(painterResource(R.drawable.ic_sort_outlined), contentDescription = stringResource(R.string.list_sort))
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            shape = MaterialTheme.shapes.medium,
+        ) {
+            SortMode.entries.forEach { mode ->
+                val (label, spoken) = when (mode) {
+                    SortMode.ALPHA_ASC -> R.string.sort_alpha_asc to R.string.sort_alpha_asc_spoken
+                    SortMode.ALPHA_DESC -> R.string.sort_alpha_desc to R.string.sort_alpha_desc_spoken
+                    SortMode.CUSTOM -> R.string.sort_custom to R.string.sort_custom
+                }
+                val spokenText = stringResource(spoken)
+                val active = mode == current
+                DropdownMenuItem(
+                    text = { Text(stringResource(label), style = MaterialTheme.typography.bodyLarge) },
+                    trailingIcon = if (active) {
+                        { Icon(painterResource(R.drawable.ic_check_outlined), contentDescription = null) }
+                    } else {
+                        null
+                    },
+                    onClick = {
+                        expanded = false
+                        onSelect(mode)
+                    },
+                    // TalkBack says "A to Z", not "A right arrow Z", and announces the active one as selected.
+                    modifier = Modifier.semantics {
+                        contentDescription = spokenText
+                        selected = active
+                    },
+                )
             }
         }
     }
@@ -205,15 +323,55 @@ private fun OverflowMenu(onOpenSettings: () -> Unit) {
     }
 }
 
+/**
+ * One row. In Custom mode [dragHandle] is set: a drag handle replaces the chevron and the row
+ * gets "Move up" / "Move down" accessibility actions (null when at an end). The dragged row is
+ * lifted with surfaceHigh, a 1dp outline and a 1.02 scale.
+ */
 @Composable
-private fun EntryRowItem(row: EntryRow, onClick: () -> Unit) {
+private fun EntryRowItem(
+    row: EntryRow,
+    onClick: () -> Unit,
+    dragging: Boolean = false,
+    dragHandle: (@Composable () -> Unit)? = null,
+    onMoveUp: (() -> Unit)? = null,
+    onMoveDown: (() -> Unit)? = null,
+) {
     val openLabel = stringResource(R.string.list_open_entry, row.service)
+    val moveUpLabel = stringResource(R.string.list_move_up)
+    val moveDownLabel = stringResource(R.string.list_move_down)
+    val scale by animateFloatAsState(
+        targetValue = if (dragging) DRAG_SCALE else 1f,
+        animationSpec = tween(Motion.DRAG_LIFT_MILLIS, easing = FastOutSlowInEasing),
+        label = "dragScale",
+    )
+    val shape = MaterialTheme.shapes.medium
+    val lifted = if (dragging) {
+        Modifier
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh, shape)
+            .border(Dimens.Divider, MaterialTheme.colorScheme.outline, shape)
+    } else {
+        Modifier.background(MaterialTheme.colorScheme.background)
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .then(lifted)
             .heightIn(min = Dimens.ListRowHeight)
+            .semantics {
+                val actions = listOfNotNull(
+                    onMoveUp?.let { CustomAccessibilityAction(moveUpLabel) { it(); true } },
+                    onMoveDown?.let { CustomAccessibilityAction(moveDownLabel) { it(); true } },
+                )
+                if (actions.isNotEmpty()) customActions = actions
+            }
             .clickable(onClickLabel = openLabel, role = Role.Button, onClick = onClick)
-            .padding(horizontal = Dimens.ScreenPaddingH, vertical = Dimens.Grid * 2),
+            .padding(start = Dimens.ScreenPaddingH, end = if (dragHandle != null) Dimens.Grid else Dimens.ScreenPaddingH)
+            .padding(vertical = Dimens.Grid * 2),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Dimens.Grid * 4),
     ) {
@@ -236,12 +394,41 @@ private fun EntryRowItem(row: EntryRow, onClick: () -> Unit) {
                 )
             }
         }
+        if (dragHandle != null) {
+            dragHandle()
+        } else {
+            Icon(
+                painter = painterResource(R.drawable.ic_chevron_right_outlined),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** 48dp touch target. Not announced: TalkBack users reorder with the row's actions instead. */
+@Composable
+private fun DragHandle(modifier: Modifier = Modifier) {
+    Box(modifier = modifier.size(Dimens.MinTouchTarget), contentAlignment = Alignment.Center) {
         Icon(
-            painter = painterResource(R.drawable.ic_chevron_right_outlined),
+            painter = painterResource(R.drawable.ic_drag_indicator_outlined),
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+}
+
+private const val DRAG_SCALE = 1.02f
+
+/** GESTURE_START / GESTURE_END on API 30+; the closest older constants below that. */
+private fun View.dragHaptic(start: Boolean) {
+    val constant = when {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ->
+            if (start) HapticFeedbackConstants.GESTURE_START else HapticFeedbackConstants.GESTURE_END
+        start -> HapticFeedbackConstants.LONG_PRESS
+        else -> HapticFeedbackConstants.CLOCK_TICK
+    }
+    performHapticFeedback(constant)
 }
 
 @Composable
@@ -304,6 +491,7 @@ private fun VaultListPreview() {
     PasswordStorageTheme {
         VaultListScreen(
             state = VaultListUiState(loading = false, rows = sampleRows),
+            onEvent = {},
             onOpenEntry = {},
             onAddEntry = {},
             onOpenSettings = {},
@@ -316,6 +504,43 @@ private fun VaultListPreview() {
 @Composable
 private fun VaultListEmptyPreview() {
     PasswordStorageTheme {
-        VaultListScreen(state = VaultListUiState(loading = false), onOpenEntry = {}, onAddEntry = {}, onOpenSettings = {})
+        VaultListScreen(state = VaultListUiState(loading = false), onEvent = {}, onOpenEntry = {}, onAddEntry = {}, onOpenSettings = {})
+    }
+}
+
+@PreviewLightDark
+@Preview(name = "Custom order, font scale 2.0", fontScale = 2f)
+@Composable
+private fun VaultListCustomPreview() {
+    PasswordStorageTheme {
+        VaultListScreen(
+            state = VaultListUiState(loading = false, rows = sampleRows, sortMode = SortMode.CUSTOM),
+            onEvent = {},
+            onOpenEntry = {},
+            onAddEntry = {},
+            onOpenSettings = {},
+        )
+    }
+}
+
+@PreviewLightDark
+@Preview(name = "Dragged row, font scale 2.0", fontScale = 2f)
+@Composable
+private fun DraggedRowPreview() {
+    PasswordStorageTheme {
+        Column(Modifier.background(MaterialTheme.colorScheme.background).padding(vertical = Dimens.Grid * 4)) {
+            EntryRowItem(row = sampleRows[1], onClick = {}, dragging = true, dragHandle = { DragHandle() })
+            EntryRowItem(row = sampleRows[2], onClick = {}, dragHandle = { DragHandle() })
+        }
+    }
+}
+
+@PreviewLightDark
+@Composable
+private fun SortMenuPreview() {
+    PasswordStorageTheme {
+        Box(Modifier.background(MaterialTheme.colorScheme.background).padding(Dimens.Grid * 4)) {
+            SortMenu(current = SortMode.CUSTOM, onSelect = {})
+        }
     }
 }

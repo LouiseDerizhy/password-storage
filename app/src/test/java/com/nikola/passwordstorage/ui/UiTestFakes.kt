@@ -21,7 +21,13 @@ import com.nikola.passwordstorage.domain.SortMode
 import com.nikola.passwordstorage.domain.ValidatedEntry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
+import com.nikola.passwordstorage.data.prefs.SortModeStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.TestCoroutineScheduler
@@ -238,3 +244,14 @@ internal fun entry(
     password: String = "pw-$id",
     updatedAt: Long = 0,
 ) = Entry(id, service, username, email, phone, password, createdAt = 0, updatedAt = updatedAt)
+
+/** In-memory Preferences DataStore (the file-backed one is flaky on Windows JVMs). */
+internal class MemoryDataStore : DataStore<Preferences> {
+    private val state = MutableStateFlow(emptyPreferences())
+    private val mutex = Mutex()
+    override val data: Flow<Preferences> = state
+    override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences =
+        mutex.withLock { transform(state.value).also { state.value = it } }
+}
+
+internal fun memorySortModeStore(): SortModeStore = SortModeStore(MemoryDataStore())
