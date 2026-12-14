@@ -240,6 +240,107 @@ class DekVaultInstrumentedTest {
         assertArrayEquals(dek, (calibrated.unlockWithPin(pin("31415926")) as PinUnlockResult.Success).dek.bytes())
     }
 
+    // ---- v2 §1: change PIN ------------------------------------------------------------------------
+
+    private suspend fun change(current: String, new: String, on: DekVault = vault): PinChangeResult =
+        on.changePin(pin(current), pin(new))
+
+    @Test fun changePinOldFailsNewUnlocksDekIdentical() = runBlocking {
+        val before = vault.setupWithPin(pin("20481024")).copyBytes()
+        assertEquals(PinChangeResult.Success, change("20481024", "73915820"))
+        assertTrue(unlock("20481024") is PinUnlockResult.WrongPin)
+        assertArrayEquals(before, unlock("73915820").dek())
+    }
+
+    @Test fun changePinWritesAFreshSaltAndKeepsTheStoredParams() = runBlocking {
+        vault.setupWithPin(pin("20481024"))
+        val old = fx.store.readPinWrap()!!
+        change("20481024", "73915820")
+        val new = fx.store.readPinWrap()!!
+        assertFalse(old.salt.contentEquals(new.salt))
+        assertFalse(old.outer.iv.contentEquals(new.outer.iv))
+        assertEquals(old.params, new.params)
+    }
+
+    @Test fun biometricUnlockStillWorksAfterPinChange() = runBlocking {
+        val dek = vault.setupWithPin(pin("20481024"))
+        val expected = dek.copyBytes()
+        enableBiometricWithTestKey(dek)
+        val bioBefore = fx.store.readBioWrap()!!.box.ct
+
+        assertEquals(PinChangeResult.Success, change("20481024", "73915820"))
+
+        assertTrue(vault.isBiometricEnabled())
+        assertArrayEquals("wrapped_bio untouched", bioBefore, fx.store.readBioWrap()!!.box.ct)
+        val r = vault.unlockWithBiometricCipher(vault.biometricUnlockCipher().cipher())
+        assertArrayEquals(expected, (r as BiometricUnlockResult.Success).dek.bytes())
+    }
+
+    @Test fun failureBeforeCommitKeepsTheOldPin() = runBlocking {
+        val failing = FailingWriteStore(fx.store)
+        val v = DekVault(keys = fx.keys, kdf = fx.kdf, store = failing, calibrate = { VaultFixture.FAST_PARAMS })
+        val dek = v.setupWithPin(pin("20481024")).copyBytes()
+        failing.failPinWrites = true
+        val current = pin("20481024")
+        val new = pin("73915820")
+        try {
+            v.changePin(current, new)
+            fail("the simulated write failure must propagate")
+        } catch (expected: java.io.IOException) {
+        }
+        assertTrue("PINs wiped on failure", current.all { it == '\u0000' } && new.all { it == '\u0000' })
+        assertArrayEquals(dek, (v.unlockWithPin(pin("20481024")) as PinUnlockResult.Success).dek.bytes())
+        assertTrue(v.unlockWithPin(pin("73915820")) is PinUnlockResult.WrongPin)
+    }
+
+    @Test fun wrongCurrentPinChangesNothing() = runBlocking {
+        val dek = vault.setupWithPin(pin("20481024")).copyBytes()
+        val before = fx.store.readPinWrap()!!.outer.ct
+        val r = change("00000000", "73915820")
+        assertTrue("got $r", r is PinChangeResult.WrongPin)
+        assertArrayEquals(before, fx.store.readPinWrap()!!.outer.ct)
+        assertArrayEquals(dek, unlock("20481024").dek())
+    }
+
+    @Test fun changePinBeforeSetupIsNotSetUp() = runBlocking {
+        assertEquals(PinChangeResult.NotSetUp, change("20481024", "73915820"))
+        assertFalse(vault.isSetUp())
+    }
+
+    @Test fun changePinWithMissingDeviceKeyIsKeystoreFailure() = runBlocking {
+        vault.setupWithPin(pin("20481024"))
+        fx.keyStore().deleteEntry(fx.keys.deviceAlias)
+        assertTrue(change("20481024", "73915820") is PinChangeResult.KeystoreFailure)
+    }
+
+    @Test fun changePinWipesBothPinArraysOnEveryPath() = runBlocking {
+        vault.setupWithPin(pin("20481024"))
+        listOf("00000000" to "73915820", "20481024" to "73915820").forEach { (c, n) ->
+            val current = pin(c)
+            val new = pin(n)
+            vault.changePin(current, new)
+            assertTrue(current.all { it == '\u0000' })
+            assertTrue(new.all { it == '\u0000' })
+        }
+        val badNew = pin("1234")
+        val current = pin("73915820")
+        try {
+            vault.changePin(current, badNew)
+            fail("invalid new PIN accepted")
+        } catch (expected: IllegalArgumentException) {
+        }
+        assertTrue(current.all { it == '\u0000' } && badNew.all { it == '\u0000' })
+    }
+
+    /** Delegating store whose PIN-wrap write can be made to fail before anything is committed. */
+    private class FailingWriteStore(private val delegate: VaultKeyStore) : VaultKeyStore by delegate {
+        var failPinWrites = false
+        override suspend fun writePinWrap(wrap: StoredPinWrap) {
+            if (failPinWrites) throw java.io.IOException("simulated disk failure")
+            delegate.writePinWrap(wrap)
+        }
+    }
+
     private fun ByteArray.containsSlice(needle: ByteArray): Boolean =
         (0..size - needle.size).any { i -> needle.indices.all { j -> this[i + j] == needle[j] } }
 }

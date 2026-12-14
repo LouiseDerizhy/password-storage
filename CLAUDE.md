@@ -20,7 +20,7 @@ Read and obey every imported rule file below. They are not suggestions.
 ### Screens
 1. **Setup PIN** (first launch only) — enter 8-digit PIN, confirm it, then offer "Enable biometric unlock?" (opt-in). Weak PINs are rejected (v2-features.md §1).
 2. **Lock** — custom 8-digit PIN pad + biometric button (if enabled). Shown on every cold start and every return from background.
-3. **Vault list (home)** — list of Service names, sortable `A → Z` (default), `Z → A`, or `Custom order` (drag-and-drop) via a **sort** icon button in the top bar (v2-features.md §2). Each row: monogram circle (first letter), Service name, one secondary line (first non-empty of username → email → phone). Extended FAB / FAB `+` to add. Overflow menu: "Lock now", "Settings".
+3. **Vault list (home)** — list of Service names, sortable `A → Z` (default), `Z → A`, or `Custom order` (drag-and-drop) via a **sort** icon button in the top bar (v2-features.md §2). Each row: monogram circle (first letter), Service name, one secondary line (first non-empty of username → email → phone). Extended FAB / FAB `+` to add. Overflow menu: "Settings" (Lock now and the biometric toggle live in Settings).
 4. **Entry detail** — shows only filled fields. Password masked by default with reveal toggle and copy button. Top bar actions: **Edit** (pencil) and **Delete** (trash).
 5. **Add / Edit entry** — same form for both. Save disabled until valid.
 6. **Delete confirmation** — dialog: title `Delete "<Service>"?`, body `This entry will be permanently removed. This can't be undone.`, buttons `Cancel` / `Delete`.

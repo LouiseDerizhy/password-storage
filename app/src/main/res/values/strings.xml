@@ -10,6 +10,7 @@
     </plurals>
     <string name="pin_key_backspace">Delete last digit</string>
     <string name="pin_key_biometric">Unlock with biometrics</string>
+    <string name="pin_error_too_easy">This PIN is too easy to guess</string>
 
     <!-- Setup -->
     <string name="setup_enter_title">Create a PIN</string>
@@ -25,7 +26,7 @@
     <string name="setup_biometric_body">Unlock with your fingerprint or face instead of typing your PIN. Your PIN always works too. If the biometrics on this phone change, this turns off until you enable it again.</string>
     <string name="setup_biometric_enable">Enable</string>
     <string name="setup_biometric_skip">Not now</string>
-    <string name="setup_biometric_unavailable">Biometric unlock is not available right now. You can turn it on later from the menu.</string>
+    <string name="setup_biometric_unavailable">Biometric unlock is not available right now. You can turn it on later in Settings.</string>
 
     <!-- Lock -->
     <string name="lock_subtitle">Enter your PIN</string>
@@ -36,7 +37,7 @@
     <string name="lock_wrong_pin">Wrong PIN.</string>
     <string name="lock_locked_out">Too many wrong attempts. Try again in %1$d:%2$02d.</string>
     <string name="lock_keystore_failure">This vault cannot be opened on this phone. The device key that protects it is missing or damaged, so the data cannot be recovered.</string>
-    <string name="lock_biometric_invalidated">Biometric unlock was turned off because the biometrics on this phone changed. Use your PIN. You can turn it on again from the menu.</string>
+    <string name="lock_biometric_invalidated">Biometric unlock was turned off because the biometrics on this phone changed. Use your PIN. You can turn it on again in Settings.</string>
 
     <!-- Biometric prompt -->
     <string name="biometric_unlock_title">Unlock Password Storage</string>
@@ -52,17 +53,38 @@
 
     <!-- Vault list -->
     <string name="list_more_options">More options</string>
-    <string name="list_lock_now">Lock now</string>
-    <string name="list_biometric_unlock">Biometric unlock</string>
+    <string name="list_settings">Settings</string>
     <string name="list_add_entry">Add entry</string>
     <string name="list_open_entry">Open %1$s</string>
     <string name="list_empty_title">No passwords yet</string>
     <string name="list_empty_body">Tap + to add your first one.</string>
     <string name="list_deleted_snackbar">Deleted</string>
-    <string name="list_biometric_unavailable">Biometric unlock is not available right now.</string>
-    <string name="list_biometric_enabled">Biometric unlock turned on</string>
-    <string name="list_biometric_disabled">Biometric unlock turned off</string>
     <string name="list_load_failed">The vault could not be read. Lock and unlock to try again.</string>
+
+    <!-- Settings (v2-features.md §0) -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_change_pin">Change PIN</string>
+    <string name="settings_biometric_unlock">Biometric unlock</string>
+    <string name="settings_export">Export passwords</string>
+    <string name="settings_import">Import passwords</string>
+    <string name="settings_not_available">Not available yet</string>
+    <string name="settings_lock_now">Lock now</string>
+    <string name="settings_biometric_unavailable">Biometric unlock is not available right now.</string>
+    <string name="settings_biometric_enabled">Biometric unlock turned on</string>
+    <string name="settings_biometric_disabled">Biometric unlock turned off</string>
+    <string name="settings_pin_changed">PIN changed</string>
+
+    <!-- Change PIN (v2-features.md §1) -->
+    <string name="change_pin_title">Change PIN</string>
+    <string name="change_pin_current_title">Enter your current PIN</string>
+    <string name="change_pin_new_title">Enter a new PIN</string>
+    <string name="change_pin_new_body">Choose 8 digits.</string>
+    <string name="change_pin_confirm_title">Confirm the new PIN</string>
+    <string name="change_pin_confirm_body">Enter the same 8 digits again.</string>
+    <string name="change_pin_saving">Changing your PIN…</string>
+    <string name="change_pin_error_same">The new PIN must be different from the current one</string>
+    <string name="change_pin_error_mismatch">The PINs did not match. Enter the new PIN again.</string>
+    <string name="change_pin_error_failed">The PIN could not be changed. Your current PIN still works.</string>
 
     <!-- Entry fields (labels) -->
     <string name="field_service">Service</string>

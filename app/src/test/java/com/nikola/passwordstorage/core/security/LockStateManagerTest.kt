@@ -1,6 +1,7 @@
 package com.nikola.passwordstorage.core.security
 
 import com.nikola.passwordstorage.core.crypto.BiometricUnlockResult
+import com.nikola.passwordstorage.core.crypto.PinChangeResult
 import com.nikola.passwordstorage.core.crypto.PinUnlockResult
 import com.nikola.passwordstorage.core.crypto.SecretBytes
 import com.nikola.passwordstorage.data.repo.VaultLockedException
@@ -40,7 +41,7 @@ class LockStateManagerTest {
 
         override suspend fun unlockWithPin(pin: CharArray): PinUnlockResult {
             unlockCalls++
-            val ok = String(pin) == correctPin
+            val ok = String(pin) == this.pin
             pin.fill('\u0000')
             gate?.await()
             if (keystoreBroken) return PinUnlockResult.KeystoreFailure(IllegalStateException("broken"))
@@ -52,6 +53,23 @@ class LockStateManagerTest {
 
         override suspend fun enableBiometric(dek: SecretBytes, authenticatedCipher: Cipher) {
             enabledWith = dek.copyBytes()
+        }
+
+        var pin = correctPin
+        var changeCalls = 0
+        var failChange = false
+
+        override suspend fun changePin(current: CharArray, new: CharArray): PinChangeResult {
+            changeCalls++
+            val ok = String(current) == pin
+            val newPin = String(new)
+            current.fill('\u0000')
+            new.fill('\u0000')
+            if (keystoreBroken) return PinChangeResult.KeystoreFailure(IllegalStateException("broken"))
+            if (!ok) return PinChangeResult.WrongPin(AEADBadTagException())
+            if (failChange) throw java.io.IOException("disk")
+            pin = newPin
+            return PinChangeResult.Success
         }
     }
 
@@ -225,5 +243,84 @@ class LockStateManagerTest {
         manager.enableBiometric(cipher)
         assertArrayEquals(ByteArray(32) { 7 }, keys.enabledWith)
         assertTrue("the held DEK itself stays intact", keys.issued.last().all { it == 7.toByte() })
+    }
+
+    // ---- v2 §1: verify / change PIN ------------------------------------------------------------------
+
+    private val newPin = "73915820"
+
+    @Test fun `change PIN while locked is refused and wipes both PINs`() = runBlocking {
+        manager.initialize()
+        val c = pin()
+        val n = pin(newPin)
+        assertEquals(PinCheckResult.VaultLocked, manager.changePin(c, n))
+        assertEquals(0, keys.changeCalls)
+        assertTrue(c.all { it == '\u0000' } && n.all { it == '\u0000' })
+        assertEquals(0, lockout.failedAttempts())
+    }
+
+    @Test fun `change PIN success keeps the vault unlocked and the in-memory DEK`() = runBlocking {
+        unlocked()
+        assertEquals(PinCheckResult.Success, manager.changePin(pin(), pin(newPin)))
+        assertEquals(LockState.Unlocked, manager.state.value)
+        assertTrue("held DEK untouched", keys.issued.last().all { it == 7.toByte() })
+        manager.lock()
+        assertTrue(manager.unlockWithPin(pin()) is UnlockResult.WrongPin)
+        assertEquals(UnlockResult.Success, manager.unlockWithPin(pin(newPin)))
+    }
+
+    @Test fun `wrong current PIN counts toward the same lockout as the lock screen`() = runBlocking {
+        unlocked()
+        repeat(4) { i ->
+            assertEquals(PinCheckResult.WrongPin(i + 1, 0), manager.changePin(pin("00000000"), pin(newPin)))
+        }
+        assertEquals(PinCheckResult.WrongPin(5, 30_000), manager.verifyPin(pin("00000000")))
+        val calls = keys.changeCalls
+        assertEquals(PinCheckResult.LockedOut(30_000), manager.changePin(pin(), pin(newPin)))
+        assertEquals(calls, keys.changeCalls)
+        // The lock screen shares the counter.
+        manager.lock()
+        assertEquals(UnlockResult.LockedOut(30_000), manager.unlockWithPin(pin()))
+    }
+
+    @Test fun `correct current PIN resets the failure counter`() = runBlocking {
+        unlocked()
+        repeat(3) { manager.verifyPin(pin("00000000")) }
+        assertEquals(3, lockout.failedAttempts())
+        assertEquals(PinCheckResult.Success, manager.verifyPin(pin()))
+        assertEquals(0, lockout.failedAttempts())
+        repeat(2) { manager.changePin(pin("00000000"), pin(newPin)) }
+        assertEquals(PinCheckResult.Success, manager.changePin(pin(), pin(newPin)))
+        assertEquals(0, lockout.failedAttempts())
+    }
+
+    @Test fun `verify PIN does not replace the held DEK and wipes the one it unwrapped`() = runBlocking {
+        unlocked()
+        val held = keys.issued.last()
+        val p = pin()
+        assertEquals(PinCheckResult.Success, manager.verifyPin(p))
+        assertTrue(p.all { it == '\u0000' })
+        assertTrue("held DEK intact", held.all { it == 7.toByte() })
+        assertTrue("verification DEK wiped", keys.issued.last().all { it == 0.toByte() })
+        assertEquals(LockState.Unlocked, manager.state.value)
+    }
+
+    @Test fun `keystore failure during change is refunded, not counted`() = runBlocking {
+        unlocked()
+        keys.keystoreBroken = true
+        repeat(6) { assertTrue(manager.changePin(pin(), pin(newPin)) is PinCheckResult.KeystoreFailure) }
+        assertEquals(0, lockout.failedAttempts())
+    }
+
+    @Test fun `exception during change is refunded and rethrown`() = runBlocking {
+        unlocked()
+        keys.failChange = true
+        try {
+            manager.changePin(pin(), pin(newPin))
+            fail("must rethrow")
+        } catch (expected: java.io.IOException) {
+        }
+        assertEquals(0, lockout.failedAttempts())
+        assertEquals(LockState.Unlocked, manager.state.value)
     }
 }

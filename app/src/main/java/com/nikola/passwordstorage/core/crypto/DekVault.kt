@@ -27,6 +27,19 @@ public sealed interface PinUnlockResult {
     public class KeystoreFailure(public val cause: Throwable) : PinUnlockResult
 }
 
+public sealed interface PinChangeResult {
+    /** wrapped_pin now opens with the new PIN only. The DEK (and wrapped_bio) did not change. */
+    public data object Success : PinChangeResult
+
+    /** The current PIN is wrong (inner GCM tag check). Nothing was written. */
+    public class WrongPin(public val cause: AEADBadTagException) : PinChangeResult
+
+    public data object NotSetUp : PinChangeResult
+
+    /** The outer device_wrap layer could not be opened. Nothing was written. */
+    public class KeystoreFailure(public val cause: Throwable) : PinChangeResult
+}
+
 public sealed interface BiometricCipherResult {
     /** Wrap in BiometricPrompt.CryptoObject; usable after successful strong-biometric auth. */
     public class Ready(public val cipher: Cipher) : BiometricCipherResult
@@ -90,10 +103,7 @@ public class DekVault internal constructor(
             val salt = ByteArray(PinKdf.SALT_BYTES).also(random::nextBytes)
             val dek = SecretBytes(ByteArray(DEK_BYTES).also(random::nextBytes))
             try {
-                val outer = kdf.derive(pin, salt, params).use { kek ->
-                    val inner = Gcm.seal(SecretKeySpec(kek.bytes(), AES), dek.bytes(), AAD_PIN_INNER)
-                    Gcm.seal(keys.getOrCreateDeviceWrapKey(), inner.toBytes(), AAD_PIN_OUTER)
-                }
+                val outer = sealPinWrap(pin, salt, params, dek)
                 store.writePinWrap(StoredPinWrap(salt, params, outer))
                 dek
             } catch (t: Throwable) {
@@ -115,14 +125,62 @@ public class DekVault internal constructor(
 
     private suspend fun unlockWithPinInternal(pin: CharArray): PinUnlockResult {
         require(PinCodec.isValidPin(pin)) { "PIN must be exactly ${PinCodec.PIN_LENGTH} digits" }
-        val stored = try {
-            store.readPinWrap() ?: return PinUnlockResult.NotSetUp
-        } catch (e: IllegalStateException) {
-            return PinUnlockResult.KeystoreFailure(e)
-        } catch (e: IllegalArgumentException) {
-            return PinUnlockResult.KeystoreFailure(e)
+        return when (val read = readPinWrap()) {
+            is StoredRead.Found -> openWithPin(pin, read.wrap)
+            is StoredRead.Failed -> read.result
         }
+    }
 
+    /**
+     * v2-features.md §1. Verifies [current] by actually unwrapping the DEK (GCM tag check), then
+     * re-wraps the SAME DEK under [new] with a fresh salt and the stored Argon2 params:
+     *
+     *   KEK' = Argon2id(new, salt')   inner' = GCM(KEK', DEK)   wrapped_pin' = GCM(device_wrap, inner')
+     *
+     * The DB is not re-encrypted and wrapped_bio stays valid. The new salt, params, IV and ciphertext
+     * are persisted in one atomic DataStore edit ([VaultKeyStore.writePinWrap]); anything thrown
+     * before that commit leaves the old wrap, and so the old PIN, in place. Both PIN arrays, the
+     * unwrapped DEK and the KEKs are wiped on every path.
+     */
+    override suspend fun changePin(current: CharArray, new: CharArray): PinChangeResult = withContext(dispatcher) {
+        try {
+            require(PinCodec.isValidPin(current) && PinCodec.isValidPin(new)) {
+                "PIN must be exactly ${PinCodec.PIN_LENGTH} digits"
+            }
+            val wrap = when (val read = readPinWrap()) {
+                is StoredRead.Found -> read.wrap
+                is StoredRead.Failed -> return@withContext read.result.toChangeResult()
+            }
+            when (val opened = openWithPin(current, wrap)) {
+                is PinUnlockResult.Success -> opened.dek.use { dek ->
+                    val salt = ByteArray(PinKdf.SALT_BYTES).also(random::nextBytes)
+                    val outer = sealPinWrap(new, salt, wrap.params, dek)
+                    store.writePinWrap(StoredPinWrap(salt, wrap.params, outer))
+                    PinChangeResult.Success
+                }
+                else -> opened.toChangeResult()
+            }
+        } finally {
+            current.fill('\u0000')
+            new.fill('\u0000')
+        }
+    }
+
+    private sealed interface StoredRead {
+        class Found(val wrap: StoredPinWrap) : StoredRead
+        class Failed(val result: PinUnlockResult) : StoredRead
+    }
+
+    private suspend fun readPinWrap(): StoredRead = try {
+        store.readPinWrap()?.let { StoredRead.Found(it) } ?: StoredRead.Failed(PinUnlockResult.NotSetUp)
+    } catch (e: IllegalStateException) {
+        StoredRead.Failed(PinUnlockResult.KeystoreFailure(e))
+    } catch (e: IllegalArgumentException) {
+        StoredRead.Failed(PinUnlockResult.KeystoreFailure(e))
+    }
+
+    /** Opens both layers of [stored] with [pin]. Does not wipe [pin]; the caller does. */
+    private fun openWithPin(pin: CharArray, stored: StoredPinWrap): PinUnlockResult {
         // Outer layer first: failure here is a device/Keystore problem, never a wrong PIN.
         val inner = try {
             val deviceKey = keys.getDeviceWrapKey()
@@ -142,6 +200,23 @@ public class DekVault internal constructor(
             } catch (e: AEADBadTagException) {
                 PinUnlockResult.WrongPin(e)
             }
+        }
+    }
+
+    /** wrapped_pin = GCM(device_wrap, iv_inner ‖ GCM(Argon2id(pin, salt), dek)). The KEK is wiped. */
+    private fun sealPinWrap(pin: CharArray, salt: ByteArray, params: Argon2Params, dek: SecretBytes): Gcm.Box =
+        kdf.derive(pin, salt, params).use { kek ->
+            val inner = Gcm.seal(SecretKeySpec(kek.bytes(), AES), dek.bytes(), AAD_PIN_INNER)
+            Gcm.seal(keys.getOrCreateDeviceWrapKey(), inner.toBytes(), AAD_PIN_OUTER)
+        }
+
+    private fun PinUnlockResult.toChangeResult(): PinChangeResult = when (this) {
+        is PinUnlockResult.WrongPin -> PinChangeResult.WrongPin(cause)
+        is PinUnlockResult.KeystoreFailure -> PinChangeResult.KeystoreFailure(cause)
+        PinUnlockResult.NotSetUp -> PinChangeResult.NotSetUp
+        is PinUnlockResult.Success -> {
+            dek.wipe()
+            error("not a failure")
         }
     }
 

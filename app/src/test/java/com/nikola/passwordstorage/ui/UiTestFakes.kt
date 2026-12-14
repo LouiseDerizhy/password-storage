@@ -3,6 +3,7 @@ package com.nikola.passwordstorage.ui
 import com.nikola.passwordstorage.core.crypto.BiometricCipherResult
 import com.nikola.passwordstorage.core.crypto.BiometricKeys
 import com.nikola.passwordstorage.core.crypto.BiometricUnlockResult
+import com.nikola.passwordstorage.core.crypto.PinChangeResult
 import com.nikola.passwordstorage.core.crypto.PinUnlockResult
 import com.nikola.passwordstorage.core.crypto.SecretBytes
 import com.nikola.passwordstorage.core.security.DatabaseGate
@@ -27,7 +28,7 @@ import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 
 /** Shared fakes for ViewModel tests: real LockStateManager/LockoutPolicy over fake keys, DB and clock. */
-internal class FakeVaultKeys(var setUp: Boolean, private val correctPin: String) : VaultKeyAccess {
+internal class FakeVaultKeys(var setUp: Boolean, var correctPin: String) : VaultKeyAccess {
     /** Every PIN array handed in, so tests can check it was wiped. */
     val pinsSeen = mutableListOf<CharArray>()
     var keystoreBroken = false
@@ -63,6 +64,20 @@ internal class FakeVaultKeys(var setUp: Boolean, private val correctPin: String)
 
     override suspend fun enableBiometric(dek: SecretBytes, authenticatedCipher: Cipher) {
         enabledBiometric = true
+    }
+
+    var changeFails = false
+    val changes = mutableListOf<String>()
+
+    override suspend fun changePin(current: CharArray, new: CharArray): PinChangeResult {
+        pinsSeen += current
+        pinsSeen += new
+        if (keystoreBroken) return PinChangeResult.KeystoreFailure(IllegalStateException("broken"))
+        if (!current.contentEquals(correctPin.toCharArray())) return PinChangeResult.WrongPin(AEADBadTagException())
+        if (changeFails) throw java.io.IOException("disk full")
+        correctPin = String(new)
+        changes += correctPin
+        return PinChangeResult.Success
     }
 }
 

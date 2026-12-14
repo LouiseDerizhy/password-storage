@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NavGuardTest {
-    private val vaultRoutes = listOf(Routes.LIST, Routes.DETAIL, Routes.EDIT)
+    private val vaultRoutes = listOf(Routes.LIST, Routes.DETAIL, Routes.EDIT, Routes.SETTINGS, Routes.CHANGE_PIN)
     private val allRoutes = vaultRoutes + listOf(Routes.SETUP, Routes.LOCK, null)
 
     @Test fun `locked - every route is forced to the lock screen`() {
@@ -58,5 +58,10 @@ class NavGuardTest {
         assertEquals("entry/42", Routes.detail(42))
         assertEquals("edit", Routes.edit())
         assertEquals("edit?id=7", Routes.edit(7))
+    }
+
+    @Test fun `settings and change PIN are vault routes`() {
+        assertTrue(Routes.SETTINGS in Routes.VAULT_ROUTES)
+        assertTrue(Routes.CHANGE_PIN in Routes.VAULT_ROUTES)
     }
 }
