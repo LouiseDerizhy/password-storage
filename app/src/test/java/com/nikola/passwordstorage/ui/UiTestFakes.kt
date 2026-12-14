@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import javax.crypto.AEADBadTagException
@@ -170,9 +171,19 @@ internal class FakeEntryStore(initial: List<Entry> = emptyList()) : EntryStore {
 
     val reorders = mutableListOf<List<Long>>()
 
+    /** Bumped by [lockNow] so active observations re-emit and fail, like the real repository. */
+    private val lockTick = MutableStateFlow(0)
+
+    /** Locks while observed: every active [observeEntries] flow throws [VaultLockedException]. */
+    fun lockNow() {
+        locked = true
+        lockTick.value++
+    }
+
     override fun observeEntries(mode: SortMode): Flow<List<Entry>> {
         checkOpen()
-        return entries.map { list ->
+        return combine(entries, lockTick) { list, _ -> list }.map { list ->
+            checkOpen()
             when (mode) {
                 SortMode.ALPHA_ASC -> list.sortedWith(
                     compareBy<Entry, String>(String.CASE_INSENSITIVE_ORDER) { it.service }
