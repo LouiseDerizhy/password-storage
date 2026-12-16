@@ -17,8 +17,13 @@ internal object PinCodec {
         return buf
     }
 
+    /**
+     * Zeroes the whole buffer, [ByteBuffer.capacity] included. Absolute put() is bounded by the
+     * LIMIT, not the capacity, so the limit is reset first: a flipped buffer (limit < capacity)
+     * would otherwise throw IndexOutOfBoundsException halfway through the wipe.
+     */
     fun wipe(buf: ByteBuffer) {
-        for (i in 0 until buf.capacity()) buf.put(i, 0)
         buf.clear()
+        for (i in 0 until buf.capacity()) buf.put(i, 0)
     }
 }

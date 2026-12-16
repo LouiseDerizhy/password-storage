@@ -28,23 +28,47 @@ public class Argon2PassphraseKdf(private val engine: PinKdf) : PassphraseKdf {
         }
     }
 
-    private fun encodeUtf8(chars: CharArray): ByteBuffer {
-        // UTF-8 needs at most 3 bytes per UTF-16 unit (a surrogate pair is 2 units → 4 bytes).
-        val out = ByteBuffer.allocateDirect(maxOf(1, chars.size * MAX_UTF8_BYTES_PER_CHAR))
-        val encoder = Charsets.UTF_8.newEncoder()
-            .onMalformedInput(CodingErrorAction.REPORT)
-            .onUnmappableCharacter(CodingErrorAction.REPORT)
-        val result = encoder.encode(CharBuffer.wrap(chars), out, true)
-        if (result.isError) {
-            PinCodec.wipe(out)
-            throw IllegalArgumentException("Passphrase is not valid Unicode")
+    internal companion object {
+        /**
+         * Encodes [chars] as UTF-8 into a direct buffer whose CAPACITY is exactly the encoded length.
+         * argon2kt's native code hashes the whole buffer capacity (not position..limit), so any spare
+         * capacity would be hashed as trailing zero bytes and the key would no longer be
+         * Argon2id(passphrase UTF-8 bytes) as v2-features.md §3 specifies. Caller must wipe the result.
+         *
+         * @throws IllegalArgumentException if [chars] holds an unpaired surrogate.
+         */
+        fun encodeUtf8(chars: CharArray): ByteBuffer {
+            val out = ByteBuffer.allocateDirect(maxOf(1, utf8Length(chars)))
+            val encoder = Charsets.UTF_8.newEncoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
+            val result = encoder.encode(CharBuffer.wrap(chars), out, true)
+            if (result.isError || result.isOverflow || encoder.flush(out).isOverflow) {
+                PinCodec.wipe(out)
+                throw IllegalArgumentException("Passphrase is not valid Unicode")
+            }
+            out.flip()
+            return out
         }
-        encoder.flush(out)
-        out.flip()
-        return out
-    }
 
-    private companion object {
-        const val MAX_UTF8_BYTES_PER_CHAR = 3
+        /** UTF-8 byte count without encoding. Unpaired surrogates count 3 (the encoder rejects them). */
+        private fun utf8Length(chars: CharArray): Int {
+            var n = 0
+            var i = 0
+            while (i < chars.size) {
+                val c = chars[i]
+                when {
+                    c.code < 0x80 -> n += 1
+                    c.code < 0x800 -> n += 2
+                    c.isHighSurrogate() && i + 1 < chars.size && chars[i + 1].isLowSurrogate() -> {
+                        n += 4
+                        i++
+                    }
+                    else -> n += 3
+                }
+                i++
+            }
+            return n
+        }
     }
 }

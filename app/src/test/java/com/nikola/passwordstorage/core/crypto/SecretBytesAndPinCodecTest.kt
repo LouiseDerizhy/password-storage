@@ -60,4 +60,17 @@ class SecretBytesAndPinCodecTest {
     fun `invalid pin is rejected before any buffer is made`() {
         PinCodec.toDirectBuffer("12".toCharArray())
     }
+
+    // Regression: export failed on every device because wipe() of a flipped buffer (limit <
+    // capacity) threw IndexOutOfBoundsException from the absolute put().
+    @Test fun `wipe zeroes the whole capacity of a flipped buffer`() {
+        val buf = java.nio.ByteBuffer.allocateDirect(16)
+        repeat(16) { buf.put((it + 1).toByte()) }
+        buf.position(5)
+        buf.flip() // limit = 5, capacity = 16
+        PinCodec.wipe(buf)
+        assertEquals(16, buf.limit())
+        assertEquals(0, buf.position())
+        for (i in 0 until 16) assertEquals(0.toByte(), buf.get(i))
+    }
 }

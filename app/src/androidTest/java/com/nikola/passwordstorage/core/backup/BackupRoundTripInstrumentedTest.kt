@@ -262,4 +262,16 @@ class BackupRoundTripInstrumentedTest {
         val plain = (decrypt(bytes) as DecryptResult.Success).payload
         assertEquals(payload, plain)
     }
+
+    /** The export key is Argon2id over exactly the passphrase's UTF-8 bytes (v2-features.md §3), no padding. */
+    @Test fun exportKeyIsArgon2OverExactlyThePassphraseBytes() {
+        val salt = ByteArray(16) { it.toByte() }
+        val params = light.single()
+        val text = "Čačak-šifra-€uro"
+        val bytes = text.toByteArray(Charsets.UTF_8)
+        val exact = java.nio.ByteBuffer.allocateDirect(bytes.size).put(bytes).also { it.flip() }
+        val expected = PinKdf().deriveFromBytes(exact, salt, params)
+        val actual = kdf.derive(text.toCharArray(), salt, params)
+        assertTrue(expected.bytes().contentEquals(actual.bytes()))
+    }
 }
