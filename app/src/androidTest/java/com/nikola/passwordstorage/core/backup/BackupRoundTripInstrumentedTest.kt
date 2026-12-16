@@ -61,9 +61,17 @@ class BackupRoundTripInstrumentedTest {
             file.delete()
         }
 
-        suspend fun add(service: String, username: String? = "u", email: String? = null, phone: String? = null, password: String = "pw", at: Long) {
+        suspend fun add(
+            service: String,
+            username: String? = "u",
+            email: String? = null,
+            phone: String? = null,
+            password: String? = "pw",
+            pin: String? = null,
+            at: Long,
+        ) {
             now = at
-            repo.insert(ValidatedEntry(service, username, email, phone, password))
+            repo.insert(ValidatedEntry(service, username, email, phone, password, pin))
         }
 
         suspend fun custom(): List<Entry> = repo.observeEntries(SortMode.CUSTOM).first()
@@ -105,7 +113,7 @@ class BackupRoundTripInstrumentedTest {
         return crypto.decrypt(parsed, pass.toCharArray())
     }
 
-    private fun Entry.content() = listOf(service, username, email, phone, password, createdAt, updatedAt)
+    private fun Entry.content() = listOf(service, username, email, phone, password, pin, createdAt, updatedAt)
 
     // ---- §5: round trip --------------------------------------------------------------------------------
 
@@ -113,7 +121,7 @@ class BackupRoundTripInstrumentedTest {
         seedSource()
         target.sortModes.setMode(SortMode.ALPHA_ASC)
         val payload = (decrypt(exportSource()) as DecryptResult.Success).payload
-        val plan = ImportPlanner.plan(payload, target.repo.snapshot(), ImportMode.REPLACE)
+        val plan = ImportPlanner.plan(payload, target.repo.snapshot(), ImportMode.REPLACE, ExportFormat.VERSION)
         assertEquals(4, target.executor.execute(plan))
 
         assertEquals(source.custom().map { it.content() }, target.custom().map { it.content() })
@@ -134,6 +142,24 @@ class BackupRoundTripInstrumentedTest {
         )
         val r = real.decrypt(parsed, passphrase.toCharArray())
         assertEquals(payload, (r as DecryptResult.Success).payload)
+    }
+
+    // ---- v3 §3: format version 2 with PINs, real Argon2 ---------------------------------------------
+
+    @Test fun pinOnlyAndBothRoundTripThroughFormatVersion2() = runBlocking {
+        source.add("Card", username = "card", password = null, pin = "0042", at = 10)
+        source.add("Bank", username = "me", password = " pw ", pin = "123456789012", at = 20)
+        source.add("Mail", username = "me", password = "only-pw", at = 30)
+        val bytes = exportSource()
+        assertEquals(2, (crypto.read(ByteArrayInputStream(bytes)) as ReadResult.Parsed).file.header.version)
+
+        val r = decrypt(bytes) as DecryptResult.Success
+        assertEquals(2, r.version)
+        val plan = ImportPlanner.plan(r.payload, target.repo.snapshot(), ImportMode.REPLACE, r.version)
+        assertEquals(3, target.executor.execute(plan))
+        assertEquals(source.custom().map { it.content() }, target.custom().map { it.content() })
+        assertEquals(listOf(null, "123456789012", null), target.custom().map { it.pin })
+        assertEquals(listOf(null, " pw ", "only-pw"), target.custom().map { it.password })
     }
 
     // ---- §5: wrong passphrase, tampering on real Argon2 -------------------------------------------------
@@ -171,7 +197,7 @@ class BackupRoundTripInstrumentedTest {
         target.add("GOOGLE", username = "me", password = "  spaced pw  ", at = 2) // duplicate of a source entry
         target.sortModes.setMode(SortMode.ALPHA_DESC)
         val payload = (decrypt(exportSource()) as DecryptResult.Success).payload
-        val plan = ImportPlanner.plan(payload, target.repo.snapshot(), ImportMode.MERGE)
+        val plan = ImportPlanner.plan(payload, target.repo.snapshot(), ImportMode.MERGE, ExportFormat.VERSION)
         assertEquals(4, plan.found)
         assertEquals(1, plan.duplicates)
         assertEquals(0, plan.invalid)
@@ -200,7 +226,7 @@ class BackupRoundTripInstrumentedTest {
                 "BEGIN SELECT RAISE(ABORT, 'simulated failure'); END",
         )
         val payload = (decrypt(exportSource()) as DecryptResult.Success).payload
-        val plan = ImportPlanner.plan(payload, target.repo.snapshot(), ImportMode.REPLACE)
+        val plan = ImportPlanner.plan(payload, target.repo.snapshot(), ImportMode.REPLACE, ExportFormat.VERSION)
         try {
             target.executor.execute(plan)
             fail("the simulated failure must propagate")
@@ -220,7 +246,7 @@ class BackupRoundTripInstrumentedTest {
         )
         val payload = (decrypt(exportSource()) as DecryptResult.Success).payload
         try {
-            target.executor.execute(ImportPlanner.plan(payload, target.repo.snapshot(), ImportMode.MERGE))
+            target.executor.execute(ImportPlanner.plan(payload, target.repo.snapshot(), ImportMode.MERGE, ExportFormat.VERSION))
             fail("the simulated failure must propagate")
         } catch (expected: Exception) {
         }

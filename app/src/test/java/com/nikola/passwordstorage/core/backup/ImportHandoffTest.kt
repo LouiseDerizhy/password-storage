@@ -36,7 +36,7 @@ class ImportHandoffTest {
         deliver("{\"format\":\"something-else\",\"version\":1}".encodeToByteArray())
         assertEquals(PickedFile.Rejected(ImportFileError.NotAnExport), handoff.take())
 
-        val newer = exportFile().decodeToString().replace("\"version\":1,", "\"version\":2,").encodeToByteArray()
+        val newer = exportFile().decodeToString().replace("\"version\":2,", "\"version\":3,").encodeToByteArray()
         deliver(newer)
         assertEquals(PickedFile.Rejected(ImportFileError.NewerVersion), handoff.take())
 

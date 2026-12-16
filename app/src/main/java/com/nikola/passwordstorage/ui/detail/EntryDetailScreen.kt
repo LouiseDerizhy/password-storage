@@ -25,6 +25,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nikola.passwordstorage.App
@@ -32,6 +34,7 @@ import com.nikola.passwordstorage.R
 import com.nikola.passwordstorage.ui.components.BackIconButton
 import com.nikola.passwordstorage.ui.components.ConfirmDialog
 import com.nikola.passwordstorage.ui.components.DetailFieldRow
+import com.nikola.passwordstorage.ui.components.SecretKind
 import com.nikola.passwordstorage.ui.components.VaultSnackbarHost
 import com.nikola.passwordstorage.ui.components.vaultTopAppBarColors
 import com.nikola.passwordstorage.ui.theme.Dimens
@@ -51,6 +54,9 @@ internal fun EntryDetailRoute(
 
     val copiedText = stringResource(R.string.copied_snackbar)
     val deleteFailedText = stringResource(R.string.detail_delete_failed)
+    // Leaving the screen (to Edit, or the app going to the background) masks password and PIN again.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.onEvent(EntryDetailEvent.ScreenHidden) }
+
     val currentOnBack by rememberUpdatedState(onBack)
     val currentOnDeleted by rememberUpdatedState(onDeleted)
     LaunchedEffect(vm) {
@@ -111,7 +117,7 @@ public fun EntryDetailScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(vertical = Dimens.Grid * 2),
         ) {
-            // Only filled fields are shown.
+            // Only filled fields are shown, in order: Username / ID · Email · Phone · Password · PIN.
             state.username?.let {
                 DetailFieldRow(stringResource(R.string.field_username), it, { onEvent(EntryDetailEvent.Copy(DetailField.USERNAME)) })
             }
@@ -121,13 +127,26 @@ public fun EntryDetailScreen(
             state.phone?.let {
                 DetailFieldRow(stringResource(R.string.field_phone), it, { onEvent(EntryDetailEvent.Copy(DetailField.PHONE)) })
             }
-            DetailFieldRow(
-                label = stringResource(R.string.field_password),
-                value = state.revealedPassword.orEmpty(),
-                onCopy = { onEvent(EntryDetailEvent.Copy(DetailField.PASSWORD)) },
-                masked = state.passwordMasked,
-                onToggleReveal = { onEvent(EntryDetailEvent.ToggleReveal) },
-            )
+            if (state.hasPassword) {
+                DetailFieldRow(
+                    label = stringResource(R.string.field_password),
+                    value = state.revealedPassword.orEmpty(),
+                    onCopy = { onEvent(EntryDetailEvent.Copy(DetailField.PASSWORD)) },
+                    masked = state.passwordMasked,
+                    onToggleReveal = { onEvent(EntryDetailEvent.ToggleReveal) },
+                    secret = SecretKind.PASSWORD,
+                )
+            }
+            if (state.hasPin) {
+                DetailFieldRow(
+                    label = stringResource(R.string.field_pin),
+                    value = state.revealedPin.orEmpty(),
+                    onCopy = { onEvent(EntryDetailEvent.Copy(DetailField.PIN)) },
+                    masked = state.pinMasked,
+                    onToggleReveal = { onEvent(EntryDetailEvent.TogglePinReveal) },
+                    secret = SecretKind.PIN,
+                )
+            }
         }
     }
 
@@ -151,6 +170,7 @@ private val sample = EntryDetailUiState(
     service = "Google",
     username = "someone",
     email = "someone@example.com",
+    hasPassword = true,
 )
 
 @PreviewLightDark
@@ -165,6 +185,23 @@ private fun EntryDetailMaskedPreview() {
 private fun EntryDetailRevealedPreview() {
     PasswordStorageTheme {
         EntryDetailScreen(sample.copy(phone = "+628123456789", revealedPassword = " c0rrect-horse "), onEvent = {}, onBack = {}, onEdit = {})
+    }
+}
+
+@PreviewLightDark
+@Preview(name = "PIN only, font scale 2.0", fontScale = 2f)
+@Composable
+private fun EntryDetailPinOnlyPreview() {
+    PasswordStorageTheme {
+        EntryDetailScreen(sample.copy(hasPassword = false, hasPin = true), onEvent = {}, onBack = {}, onEdit = {})
+    }
+}
+
+@PreviewLightDark
+@Composable
+private fun EntryDetailPasswordAndPinPreview() {
+    PasswordStorageTheme {
+        EntryDetailScreen(sample.copy(hasPin = true, revealedPin = "0042"), onEvent = {}, onBack = {}, onEdit = {})
     }
 }
 

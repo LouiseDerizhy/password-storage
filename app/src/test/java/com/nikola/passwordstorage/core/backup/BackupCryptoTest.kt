@@ -27,6 +27,8 @@ class BackupCryptoTest {
         entries = listOf(
             ExportEntry("Google", null, "a@b.com", null, "  p@ss  ", 1, 2, 0),
             ExportEntry("Bank", "acct", null, "+6281234567", "s3cret", 3, 4, 1),
+            ExportEntry("Card", "card", null, null, null, 5, 6, 2, pin = "0042"),
+            ExportEntry("Safe", "me", null, null, "both", 7, 8, 3, pin = "123456789012"),
         ),
     )
 
@@ -76,12 +78,13 @@ class BackupCryptoTest {
         val r = decrypt(exportBytes())
         assertTrue("got $r", r is DecryptResult.Success)
         assertEquals(payload, (r as DecryptResult.Success).payload)
+        assertEquals(2, r.version)
     }
 
     @Test fun `header carries format, version, time and the params actually used`() {
         val header = parsed(exportBytes()).header
         assertEquals(ExportFormat.NAME, header.format)
-        assertEquals(1, header.version)
+        assertEquals(2, header.version)
         assertEquals(1_765_650_000_000, header.createdAt)
         assertEquals("argon2id", header.kdf.alg)
         assertEquals(131_072, header.kdf.memoryKiB)
@@ -175,9 +178,20 @@ class BackupCryptoTest {
 
     // ---- section 5: version and KDF bounds, checked before deriving ---------------------------------
 
-    @Test fun `version 2 is reported as made by a newer version`() {
-        assertEquals(BackupError.NewerVersion, readError(exportBytes().withField("version", JsonPrimitive(2))))
+    @Test fun `version 3 is reported as made by a newer version`() {
+        assertEquals(BackupError.NewerVersion, readError(exportBytes().withField("version", JsonPrimitive(3))))
         assertEquals("only the export derived a key", 1, kdf.calls)
+    }
+
+    @Test fun `version 0 is not an export`() {
+        assertEquals(BackupError.NotAnExport, readError(exportBytes().withField("version", JsonPrimitive(0))))
+    }
+
+    @Test fun `changing the version in the header fails (AAD)`() {
+        assertEquals(
+            BackupError.WrongPassphraseOrDamaged,
+            decryptError(exportBytes().withField("version", JsonPrimitive(1))),
+        )
     }
 
     @Test fun `not an export - wrong format, garbage, empty, unknown or missing fields`() {
@@ -269,5 +283,6 @@ class BackupCryptoTest {
         val text = payload.toString() + payload.entries.first().toString()
         assertFalse(text.contains("p@ss"))
         assertFalse(text.contains("a@b.com"))
+        assertFalse(payload.entries[2].toString().contains("0042"))
     }
 }

@@ -47,7 +47,8 @@ public sealed interface ReadResult {
 }
 
 public sealed interface DecryptResult {
-    public data class Success(val payload: ExportPayload) : DecryptResult
+    /** [version] is the file's format version, needed to validate its entries ([ImportPlanner]). */
+    public data class Success(val payload: ExportPayload, val version: Int) : DecryptResult
     public data class Failed(val error: BackupError) : DecryptResult
 }
 
@@ -159,7 +160,7 @@ public class BackupCrypto(
         val version = (root["version"] as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull
             ?: return ReadResult.Failed(BackupError.NotAnExport)
         if (version > ExportFormat.VERSION) return ReadResult.Failed(BackupError.NewerVersion)
-        if (version < 1) return ReadResult.Failed(BackupError.NotAnExport)
+        if (version < ExportFormat.MIN_VERSION) return ReadResult.Failed(BackupError.NotAnExport)
 
         val file = try {
             ExportFormat.json.decodeFromJsonElement(ExportFile.serializer(), root)
@@ -203,7 +204,7 @@ public class BackupCrypto(
                 }
                 try {
                     val payload = ExportFormat.json.decodeFromStream(ExportPayload.serializer(), ByteArrayInputStream(plain))
-                    return DecryptResult.Success(payload)
+                    return DecryptResult.Success(payload, file.header.version)
                 } catch (e: SerializationException) {
                     return DecryptResult.Failed(BackupError.NotAnExport)
                 } catch (e: IllegalArgumentException) {

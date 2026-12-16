@@ -94,7 +94,7 @@ class ImportViewModelTest {
 
     @Test
     fun `rejected file shows its error and can choose another`() = runTest(dispatcher) {
-        start(fileBytes().decodeToString().replace("\"version\":1,", "\"version\":2,").encodeToByteArray())
+        start(fileBytes().decodeToString().replace("\"version\":2,", "\"version\":3,").encodeToByteArray())
         assertEquals(ImportStep.ChooseFile, vm.state.value.step)
         assertEquals(ImportFileError.NewerVersion, vm.state.value.fileError)
 

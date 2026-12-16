@@ -37,7 +37,7 @@ internal abstract class EntryDao {
     /** Updates content and updatedAt; createdAt and sortOrder are never touched. Returns rows changed (0 or 1). */
     @Query(
         "UPDATE entries SET service = :service, username = :username, email = :email, " +
-            "phone = :phone, password = :password, updatedAt = :updatedAt WHERE id = :id",
+            "phone = :phone, password = :password, pin = :pin, updatedAt = :updatedAt WHERE id = :id",
     )
     abstract suspend fun update(
         id: Long,
@@ -45,7 +45,8 @@ internal abstract class EntryDao {
         username: String?,
         email: String?,
         phone: String?,
-        password: String,
+        password: String?,
+        pin: String?,
         updatedAt: Long,
     ): Int
 

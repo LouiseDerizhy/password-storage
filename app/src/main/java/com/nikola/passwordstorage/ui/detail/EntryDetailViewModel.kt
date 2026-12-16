@@ -25,7 +25,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-public enum class DetailField { USERNAME, EMAIL, PHONE, PASSWORD }
+public enum class DetailField { USERNAME, EMAIL, PHONE, PASSWORD, PIN }
 
 public data class EntryDetailUiState(
     val loading: Boolean = true,
@@ -33,19 +33,33 @@ public data class EntryDetailUiState(
     val username: String? = null,
     val email: String? = null,
     val phone: String? = null,
+    /** Whether the entry has a password / a PIN: the row is shown only when filled. */
+    val hasPassword: Boolean = false,
+    val hasPin: Boolean = false,
     /** The password, ONLY while revealed; null while masked (the screen then shows 12 fixed dots). */
     val revealedPassword: String? = null,
+    /** The PIN, ONLY while revealed; null while masked (the screen then shows 6 fixed dots). */
+    val revealedPin: String? = null,
     val showDeleteDialog: Boolean = false,
     val deleting: Boolean = false,
 ) {
     val passwordMasked: Boolean get() = revealedPassword == null
+    val pinMasked: Boolean get() = revealedPin == null
 
-    // Never let a revealed password reach a log or crash report through toString().
-    override fun toString(): String = "EntryDetailUiState(loading=$loading, masked=$passwordMasked, <redacted>)"
+    // Never let a revealed password or PIN reach a log or crash report through toString().
+    override fun toString(): String =
+        "EntryDetailUiState(loading=$loading, masked=$passwordMasked/$pinMasked, <redacted>)"
 }
 
 public sealed interface EntryDetailEvent {
+    /** Reveal / mask the password. */
     public data object ToggleReveal : EntryDetailEvent
+
+    /** Reveal / mask the PIN (independent of the password). */
+    public data object TogglePinReveal : EntryDetailEvent
+
+    /** The screen is no longer visible (navigated away or backgrounded): mask everything again. */
+    public data object ScreenHidden : EntryDetailEvent
     public data class Copy(val field: DetailField) : EntryDetailEvent
     public data object DeleteClicked : EntryDetailEvent
     public data object DeleteConfirmed : EntryDetailEvent
@@ -73,6 +87,7 @@ public class EntryDetailViewModel internal constructor(
 
     private var entry: Entry? = null
     private var revealed = false
+    private var pinRevealed = false
     private var deleteStarted = false
 
     private val _state = MutableStateFlow(EntryDetailUiState())
@@ -102,6 +117,15 @@ public class EntryDetailViewModel internal constructor(
                 revealed = !revealed
                 publish()
             }
+            EntryDetailEvent.TogglePinReveal -> {
+                pinRevealed = !pinRevealed
+                publish()
+            }
+            EntryDetailEvent.ScreenHidden -> {
+                revealed = false
+                pinRevealed = false
+                publish()
+            }
             is EntryDetailEvent.Copy -> copy(event.field)
             EntryDetailEvent.DeleteClicked -> _state.update { it.copy(showDeleteDialog = true) }
             EntryDetailEvent.DeleteDismissed -> _state.update { it.copy(showDeleteDialog = false) }
@@ -116,6 +140,7 @@ public class EntryDetailViewModel internal constructor(
             DetailField.EMAIL -> e.email
             DetailField.PHONE -> e.phone
             DetailField.PASSWORD -> e.password
+            DetailField.PIN -> e.pin
         } ?: return
         // Every field is copied as sensitive and auto-cleared: identities are private too.
         clipboard.copySensitive(CLIP_LABEL, value)
@@ -156,7 +181,10 @@ public class EntryDetailViewModel internal constructor(
                 username = e.username,
                 email = e.email,
                 phone = e.phone,
+                hasPassword = e.password != null,
+                hasPin = e.pin != null,
                 revealedPassword = e.password.takeIf { revealed },
+                revealedPin = e.pin.takeIf { pinRevealed },
             )
         }
     }

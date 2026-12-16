@@ -46,6 +46,72 @@ class EditEntryViewModelTest {
     private fun leave(field: EditField) = vm.onEvent(EditEntryEvent.FocusLost(field))
     private val errors get() = vm.state.value.visibleErrors
 
+    // ---- password and/or PIN (v3-features.md §1) ----------------------------------------------
+
+    @Test fun `Save enables with a PIN only`() = runTest(dispatcher) {
+        start()
+        set(EditField.SERVICE, "Bank card")
+        set(EditField.USERNAME, "card")
+        assertFalse(vm.state.value.canSave) // neither password nor PIN
+        set(EditField.PIN, "0042")
+        assertTrue(vm.state.value.canSave)
+        vm.onEvent(EditEntryEvent.Save)
+        runCurrent()
+        assertEquals(listOf(ValidatedEntry("Bank card", "card", null, null, password = null, pin = "0042")), store.inserted)
+    }
+
+    @Test fun `neither password nor PIN shows one shared message after leaving either field`() = runTest(dispatcher) {
+        start()
+        set(EditField.SERVICE, "Bank")
+        set(EditField.USERNAME, "me")
+        assertTrue(errors.isEmpty())
+        leave(EditField.PASSWORD)
+        assertEquals(mapOf(EntryField.SECRET to ValidationError.SECRET_REQUIRED), errors)
+        assertTrue(EntryField.PASSWORD !in errors)
+        assertTrue(EntryField.PIN !in errors)
+        set(EditField.PIN, "1234")
+        assertTrue(errors.isEmpty())
+    }
+
+    @Test fun `leaving the PIN field alone also reveals the shared message`() = runTest(dispatcher) {
+        start()
+        leave(EditField.PIN)
+        assertEquals(ValidationError.SECRET_REQUIRED, errors[EntryField.SECRET])
+    }
+
+    @Test fun `invalid PIN shows its own error after leaving it and blocks Save`() = runTest(dispatcher) {
+        start()
+        set(EditField.SERVICE, "Bank")
+        set(EditField.USERNAME, "me")
+        set(EditField.PASSWORD, "pw")
+        set(EditField.PIN, "12")
+        assertTrue(errors.isEmpty()) // still typing
+        assertFalse(vm.state.value.canSave)
+        leave(EditField.PIN)
+        assertEquals(mapOf(EntryField.PIN to ValidationError.PIN_INVALID), errors)
+    }
+
+    @Test fun `editing a PIN-only entry loads the PIN and can add a password`() = runTest(dispatcher) {
+        store.insert(ValidatedEntry("Card", "c", null, null, password = null, pin = "0042"))
+        val id = store.all.last().id
+        start(id)
+        assertEquals("", vm.state.value.draft.password)
+        assertEquals("0042", vm.state.value.draft.pin)
+        assertFalse(vm.state.value.canSave) // unchanged
+        set(EditField.PASSWORD, "pw")
+        assertTrue(vm.state.value.canSave)
+        vm.onEvent(EditEntryEvent.Save)
+        runCurrent()
+        assertEquals(id to ValidatedEntry("Card", "c", null, null, password = "pw", pin = "0042"), store.updated.last())
+    }
+
+    @Test fun `clearing the PIN of a PIN-only entry disables Save`() = runTest(dispatcher) {
+        store.insert(ValidatedEntry("Card", "c", null, null, password = null, pin = "0042"))
+        start(store.all.last().id)
+        set(EditField.PIN, "")
+        assertFalse(vm.state.value.canSave)
+    }
+
     // ---- add -------------------------------------------------------------------------------------
 
     @Test fun `new form starts empty, with no errors and Save disabled`() = runTest(dispatcher) {
