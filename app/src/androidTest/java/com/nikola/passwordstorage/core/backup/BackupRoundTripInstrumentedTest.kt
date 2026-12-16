@@ -158,7 +158,7 @@ class BackupRoundTripInstrumentedTest {
         val plan = ImportPlanner.plan(r.payload, target.repo.snapshot(), ImportMode.REPLACE, r.version)
         assertEquals(3, target.executor.execute(plan))
         assertEquals(source.custom().map { it.content() }, target.custom().map { it.content() })
-        assertEquals(listOf(null, "123456789012", null), target.custom().map { it.pin })
+        assertEquals(listOf("0042", "123456789012", null), target.custom().map { it.pin })
         assertEquals(listOf(null, " pw ", "only-pw"), target.custom().map { it.password })
     }
 
