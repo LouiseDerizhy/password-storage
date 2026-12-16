@@ -12,3 +12,4 @@
 6. **Don't expand scope.** If you think a feature is missing (search, generator, backup), suggest it in one line at the end — do not build it.
 7. Commit messages: Conventional Commits (`feat:`, `fix:`, `test:`, `refactor:`, `chore:`), one logical change per commit.
 8. When done with a task, report: what changed, files touched, test results, anything left undone. No fluff.
+9. **Every feature or fix bumps the version** in `app/build.gradle.kts`: `versionName` patch +0.0.1 (e.g. `0.1.0` → `0.1.1`) and `versionCode` +1, in the same change. Android refuses to install an update whose `versionCode` is not higher, so both must move together. Docs-only, test-only and CI-only changes do not bump.
