@@ -20,6 +20,7 @@ import com.derizhy.passwordstorage.core.security.LockStateManager
 import com.derizhy.passwordstorage.core.security.LockoutPolicy
 import com.derizhy.passwordstorage.data.db.DbFactory
 import com.derizhy.passwordstorage.data.db.VaultDatabaseHolder
+import com.derizhy.passwordstorage.data.prefs.AppearanceStore
 import com.derizhy.passwordstorage.data.prefs.SortModeStore
 import com.derizhy.passwordstorage.data.repo.EntryRepository
 import com.derizhy.passwordstorage.data.repo.EntryStore
@@ -54,6 +55,9 @@ public class AppContainer(context: Context) {
 
     /** List sort mode (non-secret setting). */
     public val sortModeStore: SortModeStore by lazy { SortModeStore(appContext.appSettingsDataStore) }
+
+    /** Theme (and later language) choice from Settings → Appearance. Not secret. */
+    public val appearanceStore: AppearanceStore by lazy { AppearanceStore(appContext.appSettingsDataStore) }
 
     public val lockoutPolicy: LockoutPolicy by lazy {
         LockoutPolicy(

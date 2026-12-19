@@ -15,7 +15,7 @@ Design intent: feels like a precise instrument. Black, white, grays. Generous wh
 | `danger` | `#FF453A` | `#D70015` | **only** delete button text in confirm dialog and validation errors |
 
 - No other hues. No gradients. No shadows/elevation except the FAB (subtle) and dialogs. Prefer 1dp outlines over elevation.
-- Follow system dark/light setting. Map tokens into a Material 3 `ColorScheme` so stock components inherit them; disable dynamic color.
+- Theme comes from Settings → Appearance → Theme: `System` (default, follows the device), `Light`, or `Dark`, stored in DataStore (`ThemeMode`). Map tokens into a Material 3 `ColorScheme` so stock components inherit them; disable dynamic color.
 
 ## Typography
 - Bundle **Inter** (Regular 400, Medium 500, SemiBold 600) in `res/font`. **No downloadable Google Fonts** — they need network.

@@ -84,6 +84,11 @@
     <string name="settings_export">Export passwords</string>
     <string name="settings_import">Import passwords</string>
     <string name="settings_lock_now">Lock now</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_supporting">System follows your phone\'s light or dark setting.</string>
+    <string name="settings_option_system">System</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
     <string name="settings_credit" translatable="false">© 2026 Louise Derizhy</string>
     <string name="settings_biometric_unavailable">Biometric unlock is not available right now.</string>
     <string name="settings_biometric_enabled">Biometric unlock turned on</string>

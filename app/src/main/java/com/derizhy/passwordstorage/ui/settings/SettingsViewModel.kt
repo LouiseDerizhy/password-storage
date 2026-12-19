@@ -8,6 +8,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.derizhy.passwordstorage.AppContainer
 import com.derizhy.passwordstorage.core.crypto.BiometricKeys
 import com.derizhy.passwordstorage.core.security.LockStateManager
+import com.derizhy.passwordstorage.data.prefs.AppearanceStore
+import com.derizhy.passwordstorage.domain.ThemeMode
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,6 +24,7 @@ public data class SettingsUiState(
     val biometricToggleVisible: Boolean = false,
     val biometricEnabled: Boolean = false,
     val biometricBusy: Boolean = false,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
 )
 
 public sealed interface SettingsEvent {
@@ -32,6 +35,9 @@ public sealed interface SettingsEvent {
 
     /** Biometric unlock was turned on by the PIN screen: re-read the state and announce it. */
     public data object BiometricEnabledElsewhere : SettingsEvent
+
+    /** Settings → Appearance → Theme. Applied app-wide at once (MainActivity observes the store). */
+    public data class SetTheme(val mode: ThemeMode) : SettingsEvent
 }
 
 /** One-shot messages shown as a Snackbar. */
@@ -52,6 +58,7 @@ public sealed interface SettingsMessage {
 public class SettingsViewModel internal constructor(
     private val lockState: LockStateManager,
     private val biometricKeys: BiometricKeys,
+    private val appearance: AppearanceStore,
     private val canUseStrongBiometrics: () -> Boolean,
 ) : ViewModel() {
 
@@ -73,6 +80,7 @@ public class SettingsViewModel internal constructor(
 
     init {
         viewModelScope.launch { refreshBiometric() }
+        viewModelScope.launch { appearance.themeMode.collect { mode -> _state.update { it.copy(themeMode = mode) } } }
     }
 
     public fun onEvent(event: SettingsEvent) {
@@ -83,6 +91,7 @@ public class SettingsViewModel internal constructor(
                 _closeRequests.trySend(Unit)
             }
             SettingsEvent.ToggleBiometric -> toggleBiometric()
+            is SettingsEvent.SetTheme -> viewModelScope.launch { appearance.setThemeMode(event.mode) }
             SettingsEvent.BiometricEnabledElsewhere -> viewModelScope.launch {
                 refreshBiometric()
                 if (_state.value.biometricEnabled) _messages.send(SettingsMessage.BiometricEnabled)
@@ -118,7 +127,9 @@ public class SettingsViewModel internal constructor(
     public companion object {
         public fun factory(container: AppContainer, canUseStrongBiometrics: () -> Boolean): ViewModelProvider.Factory =
             viewModelFactory {
-                initializer { SettingsViewModel(container.lockStateManager, container.dekVault, canUseStrongBiometrics) }
+                initializer {
+                    SettingsViewModel(container.lockStateManager, container.dekVault, container.appearanceStore, canUseStrongBiometrics)
+                }
             }
     }
 }

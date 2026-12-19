@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -43,7 +45,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.derizhy.passwordstorage.App
 import com.derizhy.passwordstorage.R
+import com.derizhy.passwordstorage.domain.ThemeMode
 import com.derizhy.passwordstorage.ui.components.BackIconButton
+import com.derizhy.passwordstorage.ui.components.SegmentedChoice
 import com.derizhy.passwordstorage.ui.components.VaultSnackbarHost
 import com.derizhy.passwordstorage.ui.components.vaultSwitchColors
 import com.derizhy.passwordstorage.ui.components.vaultTopAppBarColors
@@ -171,6 +175,18 @@ public fun SettingsScreen(
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState()),
         ) {
+            ChoiceItem(
+                label = stringResource(R.string.settings_theme),
+                supporting = stringResource(R.string.settings_theme_supporting),
+            ) {
+                SegmentedChoice(
+                    options = ThemeMode.entries,
+                    selected = state.themeMode,
+                    label = { stringResource(it.labelRes()) },
+                    onSelect = { onEvent(SettingsEvent.SetTheme(it)) },
+                )
+            }
+            Divider()
             SettingsItem(label = stringResource(R.string.settings_change_pin), onClick = onChangePin, chevron = true)
             if (state.biometricToggleVisible) {
                 Divider()
@@ -237,6 +253,28 @@ private fun Credit() {
             .fillMaxWidth()
             .padding(horizontal = Dimens.ScreenPaddingH, vertical = Dimens.SectionGap),
     )
+}
+
+/** A labelled row with its control underneath (fits narrow phones and 200% font). */
+@Composable
+private fun ChoiceItem(label: String, supporting: String, control: @Composable () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Dimens.ScreenPaddingH, vertical = Dimens.Grid * 4),
+        verticalArrangement = Arrangement.spacedBy(Dimens.Grid),
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onBackground)
+        Text(supporting, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(Dimens.Grid * 2))
+        control()
+    }
+}
+
+private fun ThemeMode.labelRes(): Int = when (this) {
+    ThemeMode.SYSTEM -> R.string.settings_option_system
+    ThemeMode.LIGHT -> R.string.settings_theme_light
+    ThemeMode.DARK -> R.string.settings_theme_dark
 }
 
 /** The whole row toggles; TalkBack reads it as one switch with its label. */

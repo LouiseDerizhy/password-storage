@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.derizhy.passwordstorage.domain.ThemeMode
 
 /**
  * Maps the monochrome tokens onto every Material 3 slot so stock components never fall back to
@@ -61,7 +62,19 @@ private val LightScheme = LightVaultColors.toColorScheme(dark = false)
 
 private val LocalVaultColors = staticCompositionLocalOf { DarkVaultColors }
 
-/** Follows the system dark/light setting. Dark is the primary design; light is its exact inverse. */
+/** Whether [mode] resolves to dark right now (SYSTEM follows the device setting). */
+@Composable
+@ReadOnlyComposable
+public fun ThemeMode.isDark(): Boolean = when (this) {
+    ThemeMode.SYSTEM -> isSystemInDarkTheme()
+    ThemeMode.LIGHT -> false
+    ThemeMode.DARK -> true
+}
+
+/**
+ * [darkTheme] defaults to the system setting; the app passes the Settings choice ([ThemeMode.isDark]).
+ * Dark is the primary design; light is its exact inverse.
+ */
 @Composable
 public fun PasswordStorageTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),

@@ -9,6 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.fragment.app.FragmentActivity
@@ -18,8 +19,12 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.derizhy.passwordstorage.core.security.SecureWindow
 import com.derizhy.passwordstorage.ui.navigation.PasswordStorageApp
 import com.derizhy.passwordstorage.ui.theme.PasswordStorageTheme
+import com.derizhy.passwordstorage.ui.theme.ThemeSystemSync
+import com.derizhy.passwordstorage.ui.theme.isDark
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import java.io.FileNotFoundException
 
 public class MainActivity : FragmentActivity() {
@@ -86,9 +91,23 @@ public class MainActivity : FragmentActivity() {
             }
         }
 
+        // The stored theme is read once before the first frame (a few bytes of DataStore), so the
+        // app never flashes the other theme; later changes from Settings arrive through the flow.
+        val appearance = container.appearanceStore
+        val initialTheme = runBlocking { appearance.themeMode.first() }
+        ThemeSystemSync.apply(this, initialTheme)
+
         setContent {
             val lockState by lockStateManager.state.collectAsState()
-            PasswordStorageTheme {
+            val themeMode by appearance.themeMode.collectAsState(initial = initialTheme)
+            val dark = themeMode.isDark()
+            LaunchedEffect(themeMode, dark) {
+                ThemeSystemSync.apply(this@MainActivity, themeMode)
+                // Bar icons must contrast with the app's background, not the device's setting.
+                val bars = if (dark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+            }
+            PasswordStorageTheme(darkTheme = dark) {
                 PasswordStorageApp(lockState)
             }
         }
