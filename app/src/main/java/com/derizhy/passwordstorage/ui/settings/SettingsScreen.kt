@@ -38,7 +38,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -123,6 +125,10 @@ internal fun SettingsRoute(
 
     ExportOutcomeSnackbar(snackbar)
 
+    val versionName = remember(context) {
+        runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
+    }
+
     SettingsScreen(
         state = state,
         onEvent = vm::onEvent,
@@ -130,6 +136,7 @@ internal fun SettingsRoute(
         onChangePin = onChangePin,
         onExport = onExport,
         onImport = onImport,
+        versionName = versionName,
         snackbarHostState = snackbar,
     )
 }
@@ -149,7 +156,10 @@ private class SettingsMessageTexts(val enabled: String, val disabled: String, va
     }
 }
 
-/** v2-features.md §0, items in order: Change PIN · Biometric unlock · Export · Import · Lock now. */
+/**
+ * Sections in order: Appearance (Theme, Language) · Security (v2-features.md §0: Change PIN ·
+ * Biometric unlock · Export · Import · Lock now) · Privacy · About.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 public fun SettingsScreen(
@@ -159,6 +169,7 @@ public fun SettingsScreen(
     onChangePin: () -> Unit,
     onExport: () -> Unit,
     onImport: () -> Unit,
+    versionName: String = "",
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     Scaffold(
@@ -178,6 +189,7 @@ public fun SettingsScreen(
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState()),
         ) {
+            SectionHeader(stringResource(R.string.settings_section_appearance))
             ChoiceItem(
                 label = stringResource(R.string.settings_theme),
                 supporting = stringResource(R.string.settings_theme_supporting),
@@ -201,7 +213,7 @@ public fun SettingsScreen(
                     onSelect = { onEvent(SettingsEvent.SetLanguage(it)) },
                 )
             }
-            Divider()
+            SectionHeader(stringResource(R.string.settings_section_security))
             SettingsItem(label = stringResource(R.string.settings_change_pin), onClick = onChangePin, chevron = true)
             if (state.biometricToggleVisible) {
                 Divider()
@@ -218,7 +230,12 @@ public fun SettingsScreen(
             SettingsItem(label = stringResource(R.string.settings_import), onClick = onImport, chevron = true)
             Divider()
             SettingsItem(label = stringResource(R.string.settings_lock_now), onClick = { onEvent(SettingsEvent.LockNow) })
-            Credit()
+
+            SectionHeader(stringResource(R.string.settings_section_privacy))
+            Paragraph(stringResource(R.string.settings_privacy_body))
+
+            SectionHeader(stringResource(R.string.settings_section_about))
+            About(versionName)
         }
     }
 }
@@ -256,18 +273,69 @@ private fun SettingsItem(label: String, onClick: (() -> Unit)?, supporting: Stri
     }
 }
 
-/** Author credit under the last item: Caption, secondary gray (≥ 4.5:1), no decoration. */
+/** Section title: medium-weight body size, primary text, a heading for TalkBack navigation. */
 @Composable
-private fun Credit() {
+private fun SectionHeader(text: String) {
     Text(
-        text = stringResource(R.string.settings_credit),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
+        text = text,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onBackground,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = Dimens.ScreenPaddingH, vertical = Dimens.SectionGap),
+            .semantics { heading() }
+            .padding(start = Dimens.ScreenPaddingH, end = Dimens.ScreenPaddingH, top = Dimens.SectionGap, bottom = Dimens.Grid * 2),
     )
+}
+
+/** Plain secondary text under a section (Privacy). */
+@Composable
+private fun Paragraph(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Dimens.ScreenPaddingH, vertical = Dimens.Grid * 2),
+    )
+}
+
+/** App name, version, license and author. Text only; secondary gray keeps ≥ 4.5:1 contrast. */
+@Composable
+private fun About(versionName: String) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = Dimens.ScreenPaddingH, end = Dimens.ScreenPaddingH, top = Dimens.Grid * 2, bottom = Dimens.SectionGap),
+        verticalArrangement = Arrangement.spacedBy(Dimens.Grid),
+    ) {
+        Text(
+            text = stringResource(R.string.app_name),
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+        if (versionName.isNotEmpty()) {
+            Text(
+                text = stringResource(R.string.settings_about_version, versionName),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Text(
+            text = stringResource(R.string.settings_about_license),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(Dimens.Grid * 2))
+        Text(
+            text = stringResource(R.string.settings_credit),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+    }
 }
 
 /** A labelled row with its control underneath (fits narrow phones and 200% font). */
@@ -337,12 +405,13 @@ private fun Divider() {
 private fun SettingsPreview() {
     PasswordStorageTheme {
         SettingsScreen(
-            state = SettingsUiState(biometricToggleVisible = true, biometricEnabled = true),
+            state = SettingsUiState(biometricToggleVisible = true, biometricEnabled = true, themeMode = ThemeMode.LIGHT),
             onEvent = {},
             onBack = {},
             onChangePin = {},
             onExport = {},
             onImport = {},
+            versionName = "0.1.5",
         )
     }
 }

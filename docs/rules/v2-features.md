@@ -7,6 +7,7 @@ This file is a binding spec, same priority as `security.md`. If anything here co
 ## 0. Navigation changes
 - Add a **Settings** screen (reached from the list's overflow menu). Items, in order:
   `Change PIN` · `Biometric unlock` (toggle, moved here) · `Export passwords` · `Import passwords` · `Lock now`.
+  (Later: these items form the **Security** section, after a new **Appearance** section and before **Privacy** and **About**; see CLAUDE.md screen 7. Lock now also closes the app.)
 - The list top bar gets a **sort** icon button (Material Symbols Outlined `sort`) that opens a menu: `A → Z`, `Z → A`, `Custom order` (checkmark on the active one).
 - All new screens follow `ui-design.md` and are unreachable while locked.
 

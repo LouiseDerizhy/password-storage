@@ -94,6 +94,13 @@
     <!-- Language names are shown in their own language, whatever the app language is. -->
     <string name="language_english" translatable="false">English</string>
     <string name="language_indonesian" translatable="false">Bahasa Indonesia</string>
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_section_security">Security</string>
+    <string name="settings_section_privacy">Privacy</string>
+    <string name="settings_section_about">About</string>
+    <string name="settings_privacy_body">Password Storage works fully offline. It makes no network requests and sends no usage data. Your passwords leave this device only in an export file you create.</string>
+    <string name="settings_about_version">Version %1$s</string>
+    <string name="settings_about_license">Free software under the MIT license.</string>
     <string name="settings_credit" translatable="false">© 2026 Louise Derizhy</string>
     <string name="settings_biometric_unavailable">Biometric unlock is not available right now.</string>
     <string name="settings_biometric_enabled">Biometric unlock turned on</string>

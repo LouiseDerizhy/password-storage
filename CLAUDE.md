@@ -17,7 +17,7 @@ Read and obey every imported rule file below. They are not suggestions.
 
 ---
 
-## Product scope (v1 + v2 + v3 + v4)
+## Product scope (v1 + v2 + v3 + v4 + appearance)
 
 ### Screens
 1. **Setup PIN** (first launch only) — enter 8-digit PIN, confirm it, then offer "Enable biometric unlock?" (opt-in). Weak PINs are rejected (v2-features.md §1).
@@ -26,7 +26,11 @@ Read and obey every imported rule file below. They are not suggestions.
 4. **Entry detail** — shows only filled fields. Password masked by default with reveal toggle and copy button. Top bar actions: **Edit** (pencil) and **Delete** (trash).
 5. **Add / Edit entry** — same form for both. Save disabled until valid.
 6. **Delete confirmation** — dialog: title `Delete "<Service>"?`, body `This entry will be permanently removed. This can't be undone.`, buttons `Cancel` / `Delete`.
-7. **Settings** (from the list's overflow menu) — items in order: `Change PIN` · `Biometric unlock` (toggle, moved here from the list) · `Export passwords` · `Import passwords` · `Lock now` (v2-features.md §0).
+7. **Settings** (from the list's overflow menu) — sections in order:
+   - **Appearance**: `Theme` (System / Light / Dark) · `Language` (System / English / Bahasa Indonesia), as segmented choices. System theme follows the device; System language uses the device language if it is English or Indonesian, else English.
+   - **Security**: `Change PIN` · `Biometric unlock` (toggle) · `Export passwords` · `Import passwords` · `Lock now` (v2-features.md §0). **Lock now locks the vault, then closes the app** (`finishAndRemoveTask`); the next launch starts at the Lock screen.
+   - **Privacy**: one paragraph — fully offline, no network requests, no usage data; passwords leave the device only in an export file the user creates.
+   - **About**: app name, version (from the installed package), "Free software under the MIT license." (LICENSE at the repo root), © 2026 Louise Derizhy.
 8. **Change PIN** — current PIN → new PIN → confirm new PIN, all on the PinPad (v2-features.md §1).
 9. **Export / Import** — encrypted export file protected by a dedicated export passphrase; import with Merge or Replace all (v2-features.md §3–§4).
 
@@ -55,7 +59,8 @@ brand logos/favicons, analytics, crash reporting, ads, widgets, wear OS.
 - Room + **SQLCipher** (`net.zetetic:sqlcipher-android`) — the whole DB file is encrypted.
 - Android Keystore (AES-256-GCM keys), `androidx.biometric` (`BiometricPrompt` with `CryptoObject`).
 - Argon2id for PIN key derivation (`com.lambdapioneer.argon2kt:argon2kt`).
-- DataStore (Preferences) for non-secret settings (biometric enabled flag, lockout counter, salts, wrapped keys, sort mode).
+- DataStore (Preferences) for non-secret settings (biometric enabled flag, lockout counter, salts, wrapped keys, sort mode, theme, language).
+- Localization: English (`values/`) and Indonesian (`values-in/`; Android's legacy folder code). Per-app language without appcompat: platform `LocaleManager` on API 33+ (`res/xml/locales_config.xml`), `attachBaseContext` locale override on API 26–32. Every new user-facing string needs both languages (lint `MissingTranslation` fails the build otherwise).
 - `kotlinx.serialization` (JSON) for the export file format; `sh.calvin.reorderable:reorderable` for drag-and-drop in Custom order (both approved in v2-features.md).
 - Gradle version catalog (`gradle/libs.versions.toml`). Use latest **stable** versions at scaffold time.
 - `minSdk 26`, `targetSdk`/`compileSdk` = latest stable.
@@ -77,7 +82,8 @@ com.derizhy.passwordstorage
 ├── core/security/      LockStateManager, LockoutPolicy, ClipboardGuard, SecureWindow
 ├── data/db/            VaultDatabase, EntryEntity, EntryDao, DbFactory (SQLCipher)
 ├── data/repo/          EntryRepository
-├── domain/             Entry (model), EntryValidator, ValidationResult
+├── domain/             Entry (model), EntryValidator, ValidationResult, ThemeMode, AppLanguage
+├── i18n/               AppLocales (per-app language)
 └── ui/
     ├── theme/          Color.kt, Type.kt, Shape.kt, Theme.kt
     ├── components/     PinPad, PinDots, MonogramAvatar, FieldRow, ConfirmDialog

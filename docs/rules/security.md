@@ -38,7 +38,7 @@ Biometric path (only if user opted in):
 
 ## 2. Unlock & lock lifecycle
 - On successful unlock: DEK lives in memory only (a `ByteArray` held by `LockStateManager`), DB opened with it.
-- Lock triggers: app goes to background (`ProcessLifecycleOwner` ON_STOP), "Lock now", screen off. On lock: close DB, `DEK.fill(0)`, null the reference, navigate to Lock screen, clear back stack.
+- Lock triggers: app goes to background (`ProcessLifecycleOwner` ON_STOP), "Lock now", screen off. On lock: close DB, `DEK.fill(0)`, null the reference, navigate to Lock screen, clear back stack. "Lock now" additionally closes the app (`finishAndRemoveTask`) — always AFTER the lock, so the app never closes unlocked.
 - Lock screen is the start destination whenever state is locked; no screen may be reachable while locked (guard in NavGraph).
 - Use `CharArray`/`ByteArray` for PIN and key material; zero them after use. Do not route the PIN through `String` or `TextField` (custom PinPad holds a `CharArray`).
 

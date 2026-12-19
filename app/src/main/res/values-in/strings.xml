@@ -93,6 +93,13 @@
     <string name="settings_theme_dark">Gelap</string>
     <string name="settings_language">Bahasa</string>
     <string name="settings_language_supporting">Sistem memakai bahasa ponsel Anda jika bahasanya Inggris atau Indonesia.</string>
+    <string name="settings_section_appearance">Tampilan</string>
+    <string name="settings_section_security">Keamanan</string>
+    <string name="settings_section_privacy">Privasi</string>
+    <string name="settings_section_about">Tentang</string>
+    <string name="settings_privacy_body">Password Storage bekerja sepenuhnya offline. Aplikasi ini tidak membuat permintaan jaringan dan tidak mengirim data penggunaan. Kata sandi Anda hanya keluar dari perangkat ini melalui file ekspor yang Anda buat sendiri.</string>
+    <string name="settings_about_version">Versi %1$s</string>
+    <string name="settings_about_license">Perangkat lunak bebas di bawah lisensi MIT.</string>
     <string name="settings_biometric_unavailable">Buka dengan biometrik tidak tersedia saat ini.</string>
     <string name="settings_biometric_enabled">Buka dengan biometrik diaktifkan</string>
     <string name="settings_biometric_disabled">Buka dengan biometrik dimatikan</string>
