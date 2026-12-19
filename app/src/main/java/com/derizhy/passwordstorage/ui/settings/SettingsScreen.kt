@@ -1,5 +1,8 @@
 package com.derizhy.passwordstorage.ui.settings
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.biometric.BiometricManager
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -81,6 +84,8 @@ internal fun SettingsRoute(
     // Turning biometric unlock on needs the app PIN first: that happens on its own screen.
     val currentOnEnableBiometric by rememberUpdatedState(onEnableBiometric)
     LaunchedEffect(vm) { vm.enableRequests.collect { currentOnEnableBiometric() } }
+    // Lock now: the vault is already locked; close the app and drop it from recents.
+    LaunchedEffect(vm) { vm.closeRequests.collect { context.findActivity()?.finishAndRemoveTask() } }
     val currentOnBiometricEnabledShown by rememberUpdatedState(onBiometricEnabledShown)
     LaunchedEffect(showBiometricEnabled) {
         if (showBiometricEnabled) {
@@ -120,6 +125,12 @@ internal fun SettingsRoute(
         onImport = onImport,
         snackbarHostState = snackbar,
     )
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 private class SettingsMessageTexts(val enabled: String, val disabled: String, val unavailable: String) {

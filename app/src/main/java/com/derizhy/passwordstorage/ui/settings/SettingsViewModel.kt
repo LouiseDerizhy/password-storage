@@ -43,7 +43,7 @@ public sealed interface SettingsMessage {
 }
 
 /**
- * v2-features.md §0: biometric toggle and Lock now. Change PIN is a separate screen.
+ * v2-features.md §0: biometric toggle and Lock now (locks, then closes the app). Change PIN is a separate screen.
  *
  * Turning biometric unlock ON is not done here: it needs the app PIN first (EnableBiometric screen),
  * so someone holding the unlocked phone cannot add a biometric path and use it to pass the export
@@ -66,13 +66,22 @@ public class SettingsViewModel internal constructor(
     /** Emits when the user asked to turn biometric unlock on: the Route opens the PIN screen. */
     public val enableRequests: Flow<Unit> = _enableRequests.receiveAsFlow()
 
+    private val _closeRequests = Channel<Unit>(Channel.CONFLATED)
+
+    /** Emits after Lock now has locked the vault: the Route closes the app (finishAndRemoveTask). */
+    public val closeRequests: Flow<Unit> = _closeRequests.receiveAsFlow()
+
     init {
         viewModelScope.launch { refreshBiometric() }
     }
 
     public fun onEvent(event: SettingsEvent) {
         when (event) {
-            SettingsEvent.LockNow -> lockState.lock()
+            SettingsEvent.LockNow -> {
+                // Lock first (DEK wiped, DB closed), then close: the app never leaves unlocked.
+                lockState.lock()
+                _closeRequests.trySend(Unit)
+            }
             SettingsEvent.ToggleBiometric -> toggleBiometric()
             SettingsEvent.BiometricEnabledElsewhere -> viewModelScope.launch {
                 refreshBiometric()

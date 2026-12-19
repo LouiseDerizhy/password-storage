@@ -34,6 +34,7 @@ class SettingsViewModelTest {
     private lateinit var vm: SettingsViewModel
     private val messages = mutableListOf<SettingsMessage>()
     private val enableRequests = mutableListOf<Unit>()
+    private val closeRequests = mutableListOf<Unit>()
 
     @Before fun setUp() = Dispatchers.setMain(dispatcher)
 
@@ -45,13 +46,17 @@ class SettingsViewModelTest {
         vm = SettingsViewModel(vault.manager, bio) { strongBiometrics }
         backgroundScope.launch { vm.messages.toList(messages) }
         backgroundScope.launch { vm.enableRequests.toList(enableRequests) }
+        backgroundScope.launch { vm.closeRequests.toList(closeRequests) }
         runCurrent()
     }
 
-    @Test fun `lock now locks the vault`() = runTest(dispatcher) {
+    @Test fun `lock now locks the vault, then asks to close the app once`() = runTest(dispatcher) {
         start()
+        assertTrue(closeRequests.isEmpty())
         vm.onEvent(SettingsEvent.LockNow)
         assertEquals(LockState.Locked, vault.manager.state.value)
+        runCurrent()
+        assertEquals(1, closeRequests.size)
     }
 
     @Test fun `biometric item hidden without strong biometrics unless already on`() = runTest(dispatcher) {
