@@ -1,0 +1,236 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Bahasa Indonesia. Keep in sync with values/strings.xml: same names, same format arguments.
+  Indonesian has no grammatical plural, so every <plurals> has only quantity="other".
+  Terms: password = kata sandi, passphrase = frasa sandi, vault = brankas, entry = entri,
+  export / import = ekspor / impor, PIN stays PIN.
+-->
+<resources>
+    <string name="app_name">Password Storage</string>
+
+    <!-- PIN pad & dots -->
+    <plurals name="pin_dots_description">
+        <item quantity="other">%1$d dari %2$d digit dimasukkan</item>
+    </plurals>
+    <string name="pin_key_backspace">Hapus digit terakhir</string>
+    <string name="pin_key_biometric">Buka dengan biometrik</string>
+    <string name="pin_error_too_easy">PIN ini terlalu mudah ditebak</string>
+
+    <!-- Setup -->
+    <string name="setup_enter_title">Buat PIN</string>
+    <string name="setup_enter_body">Pilih 8 digit. Anda akan memasukkan PIN ini setiap kali membuka aplikasi.</string>
+    <string name="setup_warning_label">Penting</string>
+    <string name="setup_warning_body">Jika Anda lupa PIN ini, kata sandi Anda tidak dapat dipulihkan. Tidak ada cara untuk mengatur ulang. Mencopot aplikasi atau mereset ponsel ini juga menghapusnya, kecuali Anda sudah membuat file ekspor di Pengaturan.</string>
+    <string name="setup_confirm_title">Konfirmasi PIN Anda</string>
+    <string name="setup_confirm_body">Masukkan 8 digit yang sama sekali lagi.</string>
+    <string name="setup_error_mismatch">PIN tidak cocok. Mulai lagi.</string>
+    <string name="setup_error_create_failed">Brankas tidak dapat dibuat. Coba lagi.</string>
+    <string name="setup_creating">Mengamankan brankas Anda…</string>
+    <string name="setup_biometric_title">Aktifkan buka dengan biometrik?</string>
+    <string name="setup_biometric_body">Buka dengan sidik jari atau wajah, tanpa mengetik PIN. PIN Anda tetap selalu bisa dipakai. Jika data biometrik di ponsel ini berubah, fitur ini mati sampai Anda mengaktifkannya lagi.</string>
+    <string name="setup_biometric_enable">Aktifkan</string>
+    <string name="setup_biometric_skip">Nanti saja</string>
+    <string name="setup_biometric_unavailable">Buka dengan biometrik tidak tersedia saat ini. Anda dapat mengaktifkannya nanti di Pengaturan.</string>
+
+    <!-- Lock -->
+    <string name="lock_subtitle">Masukkan PIN Anda</string>
+    <plurals name="lock_wrong_pin_attempts_left">
+        <item quantity="other">PIN salah. Sisa %d percobaan sebelum dikunci sementara.</item>
+    </plurals>
+    <string name="lock_wrong_pin">PIN salah.</string>
+    <string name="lock_locked_out">Terlalu banyak percobaan salah. Coba lagi dalam %1$d:%2$02d.</string>
+    <string name="lock_keystore_failure">Brankas ini tidak dapat dibuka di ponsel ini. Kunci perangkat yang melindunginya hilang atau rusak, sehingga data tidak dapat dipulihkan.</string>
+    <string name="lock_biometric_invalidated">Buka dengan biometrik dimatikan karena data biometrik di ponsel ini berubah. Gunakan PIN Anda. Anda dapat mengaktifkannya lagi di Pengaturan.</string>
+
+    <!-- Biometric prompt -->
+    <string name="biometric_unlock_title">Buka Password Storage</string>
+    <string name="biometric_enroll_title">Aktifkan buka dengan biometrik</string>
+    <string name="biometric_use_pin">Gunakan PIN</string>
+    <string name="biometric_cancel">Batal</string>
+
+    <!-- Common -->
+    <string name="action_back">Kembali</string>
+    <string name="action_cancel">Batal</string>
+    <string name="action_copy">Salin %1$s</string>
+    <string name="copied_snackbar">Disalin. Dihapus dalam 30 detik.</string>
+
+    <!-- Vault list -->
+    <string name="list_more_options">Opsi lainnya</string>
+    <string name="list_settings">Pengaturan</string>
+    <string name="list_sort">Urutkan</string>
+    <string name="list_search">Cari</string>
+    <string name="search_placeholder">Cari layanan</string>
+    <string name="search_clear">Hapus pencarian</string>
+    <string name="search_close">Tutup pencarian</string>
+    <string name="search_no_results">Tidak ada hasil untuk \"%1$s\"</string>
+    <string name="search_clear_to_reorder">Hapus pencarian untuk mengubah urutan</string>
+    <string name="sort_alpha_asc">A → Z</string>
+    <string name="sort_alpha_asc_spoken">A ke Z</string>
+    <string name="sort_alpha_desc">Z → A</string>
+    <string name="sort_alpha_desc_spoken">Z ke A</string>
+    <string name="sort_custom">Urutan khusus</string>
+    <string name="list_move_up">Pindah ke atas</string>
+    <string name="list_move_down">Pindah ke bawah</string>
+    <string name="list_reorder_failed">Urutan baru tidak dapat disimpan.</string>
+    <string name="list_add_entry">Tambah entri</string>
+    <string name="list_open_entry">Buka %1$s</string>
+    <string name="list_empty_title">Belum ada kata sandi</string>
+    <string name="list_empty_body">Ketuk + untuk menambahkan yang pertama.</string>
+    <string name="list_deleted_snackbar">Dihapus</string>
+    <string name="list_load_failed">Brankas tidak dapat dibaca. Kunci lalu buka lagi untuk mencoba kembali.</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Pengaturan</string>
+    <string name="settings_change_pin">Ubah PIN</string>
+    <string name="settings_biometric_unlock">Buka dengan biometrik</string>
+    <string name="settings_export">Ekspor kata sandi</string>
+    <string name="settings_import">Impor kata sandi</string>
+    <string name="settings_lock_now">Kunci sekarang</string>
+    <string name="settings_theme">Tema</string>
+    <string name="settings_theme_supporting">Sistem mengikuti pengaturan terang atau gelap di ponsel Anda.</string>
+    <string name="settings_option_system">Sistem</string>
+    <string name="settings_theme_light">Terang</string>
+    <string name="settings_theme_dark">Gelap</string>
+    <string name="settings_language">Bahasa</string>
+    <string name="settings_language_supporting">Sistem memakai bahasa ponsel Anda jika bahasanya Inggris atau Indonesia.</string>
+    <string name="settings_biometric_unavailable">Buka dengan biometrik tidak tersedia saat ini.</string>
+    <string name="settings_biometric_enabled">Buka dengan biometrik diaktifkan</string>
+    <string name="settings_biometric_disabled">Buka dengan biometrik dimatikan</string>
+    <string name="settings_pin_changed">PIN diubah</string>
+    <string name="enable_biometric_title">Konfirmasi bahwa ini Anda</string>
+    <string name="enable_biometric_body">Masukkan PIN Anda untuk mengaktifkan buka dengan biometrik.</string>
+    <string name="enable_biometric_enrolling">Konfirmasi dengan sidik jari atau wajah Anda.</string>
+
+    <!-- Change PIN -->
+    <string name="change_pin_title">Ubah PIN</string>
+    <string name="change_pin_current_title">Masukkan PIN Anda saat ini</string>
+    <string name="change_pin_new_title">Masukkan PIN baru</string>
+    <string name="change_pin_new_body">Pilih 8 digit.</string>
+    <string name="change_pin_confirm_title">Konfirmasi PIN baru</string>
+    <string name="change_pin_confirm_body">Masukkan 8 digit yang sama sekali lagi.</string>
+    <string name="change_pin_saving">Mengubah PIN Anda…</string>
+    <string name="change_pin_error_same">PIN baru harus berbeda dari PIN saat ini</string>
+    <string name="change_pin_error_mismatch">PIN tidak cocok. Masukkan PIN baru lagi.</string>
+    <string name="change_pin_error_failed">PIN tidak dapat diubah. PIN Anda saat ini tetap berlaku.</string>
+
+    <!-- Entry fields (labels) -->
+    <string name="field_service">Layanan</string>
+    <string name="field_username">Nama pengguna / ID</string>
+    <string name="field_email">Email</string>
+    <string name="field_phone">Nomor telepon</string>
+    <string name="field_password">Kata sandi</string>
+    <string name="field_pin">PIN</string>
+
+    <!-- Entry detail -->
+    <string name="detail_edit">Edit</string>
+    <string name="detail_delete">Hapus</string>
+    <string name="detail_show_password">Tampilkan kata sandi</string>
+    <string name="detail_hide_password">Sembunyikan kata sandi</string>
+    <string name="detail_password_hidden">Kata sandi disembunyikan</string>
+    <string name="detail_show_pin">Tampilkan PIN</string>
+    <string name="detail_hide_pin">Sembunyikan PIN</string>
+    <string name="detail_pin_hidden">PIN disembunyikan</string>
+    <string name="detail_delete_title">Hapus \"%1$s\"?</string>
+    <string name="detail_delete_body">Entri ini akan dihapus secara permanen. Tindakan ini tidak dapat dibatalkan.</string>
+    <string name="detail_delete_confirm">Hapus</string>
+    <string name="detail_delete_failed">Entri tidak dapat dihapus. Coba lagi.</string>
+
+    <!-- Add / edit entry -->
+    <string name="edit_title_add">Tambah entri</string>
+    <string name="edit_title_edit">Edit entri</string>
+    <string name="edit_save">Simpan</string>
+    <string name="edit_save_failed">Entri tidak dapat disimpan. Coba lagi.</string>
+    <string name="edit_discard_title">Buang perubahan?</string>
+    <string name="edit_discard_body">Perubahan Anda pada entri ini akan hilang.</string>
+    <string name="edit_discard_confirm">Buang</string>
+    <string name="edit_keep_editing">Lanjutkan edit</string>
+
+    <!-- Validation errors -->
+    <string name="error_service_required">Layanan wajib diisi</string>
+    <string name="error_max_64">Maksimal 64 karakter</string>
+    <string name="error_identity_required">Isi minimal satu: nama pengguna / ID, email, atau nomor telepon</string>
+    <string name="error_max_128">Maksimal 128 karakter</string>
+    <string name="error_email_invalid">Alamat email tidak valid</string>
+    <string name="error_phone_invalid">Nomor telepon tidak valid</string>
+    <string name="error_secret_required">Isi minimal satu: kata sandi atau PIN</string>
+    <string name="error_max_512">Maksimal 512 karakter</string>
+    <string name="error_pin_invalid">PIN harus 4–12 digit</string>
+
+    <!-- Export -->
+    <string name="export_title">Ekspor kata sandi</string>
+    <string name="export_reauth_title">Konfirmasi bahwa ini Anda</string>
+    <string name="export_reauth_body">Masukkan PIN Anda untuk mengekspor kata sandi.</string>
+    <string name="biometric_export_title">Konfirmasi bahwa ini Anda untuk mengekspor</string>
+    <string name="export_biometric_failed">Pemeriksaan biometrik gagal. Masukkan PIN Anda.</string>
+    <string name="export_warning_title">Sebelum mengekspor</string>
+    <string name="export_warning_body">File ekspor berisi semua kata sandi Anda dan hanya dilindungi oleh frasa sandi ekspor. Simpan di tempat yang aman dan hapus setelah diimpor di perangkat baru Anda. Jika Anda lupa frasa sandinya, file tersebut tidak berguna.</string>
+    <string name="export_warning_lock_note">Aplikasi terkunci saat Anda memilih lokasi penyimpanan file. Buka lagi setelahnya untuk melihat hasilnya.</string>
+    <string name="export_continue">Lanjutkan</string>
+    <string name="export_passphrase_title">Frasa sandi ekspor</string>
+    <string name="export_passphrase_body">File hanya dilindungi oleh frasa sandi ini. Gunakan minimal 12 karakter, atau buat secara otomatis.</string>
+    <string name="export_passphrase_label">Frasa sandi</string>
+    <string name="export_confirm_label">Konfirmasi frasa sandi</string>
+    <string name="export_passphrase_too_short">Minimal 12 karakter</string>
+    <string name="export_passphrase_mismatch">Frasa sandi tidak cocok</string>
+    <string name="export_generate">Buat otomatis</string>
+    <string name="export_generated_label">Frasa sandi yang dibuat</string>
+    <string name="export_generated_note">Catat ini. Tanpanya file tidak dapat dibuka.</string>
+    <string name="export_button">Ekspor</string>
+    <string name="export_encrypting">Mengenkripsi kata sandi Anda…</string>
+    <string name="export_saving">Pilih lokasi untuk menyimpan file.</string>
+    <string name="export_not_enough_memory">Memori tidak cukup untuk mengenkripsi file. Tutup aplikasi lain lalu coba lagi.</string>
+    <string name="export_failed">Ekspor gagal. Tidak ada yang disimpan.</string>
+    <string name="export_write_failed">File ekspor tidak dapat disimpan.</string>
+    <string name="export_cancelled">Ekspor dibatalkan. Tidak ada yang disimpan.</string>
+    <plurals name="export_done">
+        <item quantity="other">%d kata sandi diekspor</item>
+    </plurals>
+
+    <!-- Import -->
+    <string name="import_title">Impor kata sandi</string>
+    <string name="import_choose_title">Pilih file ekspor</string>
+    <string name="import_choose_body">Pilih file yang dibuat dengan Ekspor kata sandi. Aplikasi terkunci saat Anda memilih; buka lagi setelahnya untuk melanjutkan.</string>
+    <string name="import_choose_button">Pilih file</string>
+    <string name="import_choose_another">Pilih file lain</string>
+    <string name="import_error_too_large">File terlalu besar</string>
+    <string name="import_error_not_export">File ini bukan hasil ekspor Password Storage</string>
+    <string name="import_error_newer_version">File ini dibuat oleh versi aplikasi yang lebih baru</string>
+    <string name="import_error_bad_params">Pengaturan enkripsi file ini tidak didukung</string>
+    <string name="import_error_unreadable">File tidak dapat dibaca</string>
+    <string name="import_passphrase_title">Frasa sandi ekspor</string>
+    <string name="import_passphrase_body">Masukkan frasa sandi yang digunakan saat file ini diekspor.</string>
+    <string name="import_passphrase_label">Frasa sandi</string>
+    <string name="import_open_button">Buka file</string>
+    <string name="import_decrypting">Membuka file…</string>
+    <string name="import_wrong_passphrase">Frasa sandi salah atau file rusak</string>
+    <string name="import_not_enough_memory">Memori tidak cukup untuk membuka file ini</string>
+    <string name="import_preview_title">Siap diimpor</string>
+    <string name="import_counts_format">%1$s · %2$s · %3$s</string>
+    <plurals name="import_found">
+        <item quantity="other">%d kata sandi ditemukan</item>
+    </plurals>
+    <plurals name="import_duplicates">
+        <item quantity="other">%d duplikat</item>
+    </plurals>
+    <plurals name="import_invalid">
+        <item quantity="other">%d tidak valid (akan dilewati)</item>
+    </plurals>
+    <string name="import_mode_merge">Gabungkan</string>
+    <plurals name="import_mode_merge_body">
+        <item quantity="other">Menambahkan %d kata sandi ke yang sudah ada. Duplikat persis akan dilewati.</item>
+    </plurals>
+    <string name="import_mode_replace">Ganti semua</string>
+    <string name="import_mode_replace_body">Menghapus semua kata sandi saat ini dan hanya menyimpan yang ada di file, sesuai urutan file.</string>
+    <string name="import_nothing_to_import">Tidak ada yang baru untuk diimpor.</string>
+    <string name="import_button">Impor</string>
+    <string name="import_importing">Mengimpor…</string>
+    <string name="import_failed">Impor gagal. Tidak ada yang diubah.</string>
+    <string name="import_replace_title">Ganti semua kata sandi?</string>
+    <plurals name="import_replace_body">
+        <item quantity="other">%1$d kata sandi Anda saat ini akan dihapus dan diganti dengan %2$d dari file. Tindakan ini tidak dapat dibatalkan.</item>
+    </plurals>
+    <string name="import_replace_confirm">Ganti</string>
+    <plurals name="import_done">
+        <item quantity="other">%d kata sandi diimpor</item>
+    </plurals>
+</resources>

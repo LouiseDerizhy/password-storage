@@ -9,7 +9,9 @@ import com.derizhy.passwordstorage.AppContainer
 import com.derizhy.passwordstorage.core.crypto.BiometricKeys
 import com.derizhy.passwordstorage.core.security.LockStateManager
 import com.derizhy.passwordstorage.data.prefs.AppearanceStore
+import com.derizhy.passwordstorage.domain.AppLanguage
 import com.derizhy.passwordstorage.domain.ThemeMode
+import com.derizhy.passwordstorage.i18n.LanguageSettings
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,6 +27,7 @@ public data class SettingsUiState(
     val biometricEnabled: Boolean = false,
     val biometricBusy: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val language: AppLanguage = AppLanguage.SYSTEM,
 )
 
 public sealed interface SettingsEvent {
@@ -38,6 +41,9 @@ public sealed interface SettingsEvent {
 
     /** Settings → Appearance → Theme. Applied app-wide at once (MainActivity observes the store). */
     public data class SetTheme(val mode: ThemeMode) : SettingsEvent
+
+    /** Settings → Appearance → Language. */
+    public data class SetLanguage(val language: AppLanguage) : SettingsEvent
 }
 
 /** One-shot messages shown as a Snackbar. */
@@ -59,6 +65,7 @@ public class SettingsViewModel internal constructor(
     private val lockState: LockStateManager,
     private val biometricKeys: BiometricKeys,
     private val appearance: AppearanceStore,
+    private val languages: LanguageSettings,
     private val canUseStrongBiometrics: () -> Boolean,
 ) : ViewModel() {
 
@@ -78,8 +85,14 @@ public class SettingsViewModel internal constructor(
     /** Emits after Lock now has locked the vault: the Route closes the app (finishAndRemoveTask). */
     public val closeRequests: Flow<Unit> = _closeRequests.receiveAsFlow()
 
+    private val _recreateRequests = Channel<Unit>(Channel.CONFLATED)
+
+    /** Emits when a language change needs the activity recreated (Android 8–12). */
+    public val recreateRequests: Flow<Unit> = _recreateRequests.receiveAsFlow()
+
     init {
         viewModelScope.launch { refreshBiometric() }
+        viewModelScope.launch { _state.update { it.copy(language = languages.current()) } }
         viewModelScope.launch { appearance.themeMode.collect { mode -> _state.update { it.copy(themeMode = mode) } } }
     }
 
@@ -92,10 +105,19 @@ public class SettingsViewModel internal constructor(
             }
             SettingsEvent.ToggleBiometric -> toggleBiometric()
             is SettingsEvent.SetTheme -> viewModelScope.launch { appearance.setThemeMode(event.mode) }
+            is SettingsEvent.SetLanguage -> setLanguage(event.language)
             SettingsEvent.BiometricEnabledElsewhere -> viewModelScope.launch {
                 refreshBiometric()
                 if (_state.value.biometricEnabled) _messages.send(SettingsMessage.BiometricEnabled)
             }
+        }
+    }
+
+    private fun setLanguage(language: AppLanguage) {
+        if (language == _state.value.language) return
+        _state.update { it.copy(language = language) }
+        viewModelScope.launch {
+            if (languages.set(language)) _recreateRequests.send(Unit)
         }
     }
 
@@ -128,7 +150,13 @@ public class SettingsViewModel internal constructor(
         public fun factory(container: AppContainer, canUseStrongBiometrics: () -> Boolean): ViewModelProvider.Factory =
             viewModelFactory {
                 initializer {
-                    SettingsViewModel(container.lockStateManager, container.dekVault, container.appearanceStore, canUseStrongBiometrics)
+                    SettingsViewModel(
+                        container.lockStateManager,
+                        container.dekVault,
+                        container.appearanceStore,
+                        container.languageSettings,
+                        canUseStrongBiometrics,
+                    )
                 }
             }
     }

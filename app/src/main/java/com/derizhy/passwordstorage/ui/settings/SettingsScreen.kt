@@ -45,6 +45,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.derizhy.passwordstorage.App
 import com.derizhy.passwordstorage.R
+import com.derizhy.passwordstorage.domain.AppLanguage
 import com.derizhy.passwordstorage.domain.ThemeMode
 import com.derizhy.passwordstorage.ui.components.BackIconButton
 import com.derizhy.passwordstorage.ui.components.SegmentedChoice
@@ -90,6 +91,8 @@ internal fun SettingsRoute(
     LaunchedEffect(vm) { vm.enableRequests.collect { currentOnEnableBiometric() } }
     // Lock now: the vault is already locked; close the app and drop it from recents.
     LaunchedEffect(vm) { vm.closeRequests.collect { context.findActivity()?.finishAndRemoveTask() } }
+    // Android 8–12: show the new language (13+ recreates by itself).
+    LaunchedEffect(vm) { vm.recreateRequests.collect { context.findActivity()?.recreate() } }
     val currentOnBiometricEnabledShown by rememberUpdatedState(onBiometricEnabledShown)
     LaunchedEffect(showBiometricEnabled) {
         if (showBiometricEnabled) {
@@ -187,6 +190,18 @@ public fun SettingsScreen(
                 )
             }
             Divider()
+            ChoiceItem(
+                label = stringResource(R.string.settings_language),
+                supporting = stringResource(R.string.settings_language_supporting),
+            ) {
+                SegmentedChoice(
+                    options = AppLanguage.entries,
+                    selected = state.language,
+                    label = { stringResource(it.labelRes()) },
+                    onSelect = { onEvent(SettingsEvent.SetLanguage(it)) },
+                )
+            }
+            Divider()
             SettingsItem(label = stringResource(R.string.settings_change_pin), onClick = onChangePin, chevron = true)
             if (state.biometricToggleVisible) {
                 Divider()
@@ -269,6 +284,12 @@ private fun ChoiceItem(label: String, supporting: String, control: @Composable (
         Spacer(Modifier.height(Dimens.Grid * 2))
         control()
     }
+}
+
+private fun AppLanguage.labelRes(): Int = when (this) {
+    AppLanguage.SYSTEM -> R.string.settings_option_system
+    AppLanguage.ENGLISH -> R.string.language_english
+    AppLanguage.INDONESIAN -> R.string.language_indonesian
 }
 
 private fun ThemeMode.labelRes(): Int = when (this) {

@@ -1,5 +1,6 @@
 package com.derizhy.passwordstorage
 
+import android.content.Context
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
@@ -17,6 +18,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.derizhy.passwordstorage.core.security.SecureWindow
+import com.derizhy.passwordstorage.i18n.AppLocales
 import com.derizhy.passwordstorage.ui.navigation.PasswordStorageApp
 import com.derizhy.passwordstorage.ui.theme.PasswordStorageTheme
 import com.derizhy.passwordstorage.ui.theme.ThemeSystemSync
@@ -42,6 +44,12 @@ public class MainActivity : FragmentActivity() {
      * parked in ImportHandoff until the vault is unlocked again.
      */
     private lateinit var openImportFile: ActivityResultLauncher<Array<String>>
+
+    /** Android 8–12: apply the app language chosen in Settings (13+ uses the platform's LocaleManager). */
+    override fun attachBaseContext(newBase: Context) {
+        val store = (newBase.applicationContext as App).container.appearanceStore
+        super.attachBaseContext(AppLocales.wrap(newBase, store))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Set before any content is drawn so no frame is ever capturable.

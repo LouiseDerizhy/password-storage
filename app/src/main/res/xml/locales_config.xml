@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Languages the app is translated into (Android 13+ per-app language setting). -->
+<locale-config xmlns:android="http://schemas.android.com/apk/res/android">
+    <locale android:name="en" />
+    <!-- Indonesian: Android uses the legacy code "in" for the resource folder and this list. -->
+    <locale android:name="in" />
+</locale-config>

@@ -22,6 +22,8 @@ import com.derizhy.passwordstorage.data.db.DbFactory
 import com.derizhy.passwordstorage.data.db.VaultDatabaseHolder
 import com.derizhy.passwordstorage.data.prefs.AppearanceStore
 import com.derizhy.passwordstorage.data.prefs.SortModeStore
+import com.derizhy.passwordstorage.i18n.AppLocales
+import com.derizhy.passwordstorage.i18n.LanguageSettings
 import com.derizhy.passwordstorage.data.repo.EntryRepository
 import com.derizhy.passwordstorage.data.repo.EntryStore
 import kotlinx.coroutines.CoroutineScope
@@ -56,8 +58,10 @@ public class AppContainer(context: Context) {
     /** List sort mode (non-secret setting). */
     public val sortModeStore: SortModeStore by lazy { SortModeStore(appContext.appSettingsDataStore) }
 
-    /** Theme (and later language) choice from Settings → Appearance. Not secret. */
+    /** Theme and language choice from Settings → Appearance. Not secret. */
     public val appearanceStore: AppearanceStore by lazy { AppearanceStore(appContext.appSettingsDataStore) }
+
+    public val languageSettings: LanguageSettings by lazy { AppLocales(appContext, appearanceStore) }
 
     public val lockoutPolicy: LockoutPolicy by lazy {
         LockoutPolicy(

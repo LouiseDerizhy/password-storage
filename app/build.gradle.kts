@@ -21,8 +21,8 @@ android {
         applicationId = "com.derizhy.passwordstorage"
         minSdk = 26
         targetSdk = 37
-        versionCode = 4
-        versionName = "0.1.3"
+        versionCode = 5
+        versionName = "0.1.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -46,6 +46,14 @@ android {
         }
     } else {
         null
+    }
+
+    // The language is chosen in-app (Settings → Language). With Play's per-language splits, a phone
+    // set to English would never download the Indonesian resources, so the switch would do nothing.
+    bundle {
+        language {
+            enableSplit = false
+        }
     }
 
     buildTypes {

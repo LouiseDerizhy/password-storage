@@ -3,7 +3,9 @@ package com.derizhy.passwordstorage.ui.settings
 import com.derizhy.passwordstorage.core.security.LockState
 import com.derizhy.passwordstorage.core.security.UnlockResult
 import com.derizhy.passwordstorage.data.prefs.AppearanceStore
+import com.derizhy.passwordstorage.domain.AppLanguage
 import com.derizhy.passwordstorage.domain.ThemeMode
+import com.derizhy.passwordstorage.i18n.LanguageSettings
 import com.derizhy.passwordstorage.ui.FakeBiometricKeys
 import com.derizhy.passwordstorage.ui.MemoryDataStore
 import com.derizhy.passwordstorage.ui.Vault
@@ -34,6 +36,20 @@ class SettingsViewModelTest {
     private val vault = Vault(dispatcher.scheduler, setUp = true, correctPin = pin)
     private val bio = FakeBiometricKeys()
     private val appearance = AppearanceStore(MemoryDataStore())
+
+    /** Records changes; [needsRecreate] mimics Android 8–12 (true) or 13+ (false). */
+    private class FakeLanguages(var value: AppLanguage = AppLanguage.SYSTEM, var needsRecreate: Boolean = true) : LanguageSettings {
+        val changes = mutableListOf<AppLanguage>()
+        override suspend fun current(): AppLanguage = value
+        override suspend fun set(language: AppLanguage): Boolean {
+            changes += language
+            value = language
+            return needsRecreate
+        }
+    }
+
+    private val languages = FakeLanguages()
+    private val recreateRequests = mutableListOf<Unit>()
     private var strongBiometrics = true
 
     private lateinit var vm: SettingsViewModel
@@ -48,10 +64,11 @@ class SettingsViewModelTest {
     private suspend fun TestScope.start() {
         vault.manager.initialize()
         assertEquals(UnlockResult.Success, vault.manager.unlockWithPin(pin.toCharArray()))
-        vm = SettingsViewModel(vault.manager, bio, appearance) { strongBiometrics }
+        vm = SettingsViewModel(vault.manager, bio, appearance, languages) { strongBiometrics }
         backgroundScope.launch { vm.messages.toList(messages) }
         backgroundScope.launch { vm.enableRequests.toList(enableRequests) }
         backgroundScope.launch { vm.closeRequests.toList(closeRequests) }
+        backgroundScope.launch { vm.recreateRequests.toList(recreateRequests) }
         runCurrent()
     }
 
@@ -70,7 +87,7 @@ class SettingsViewModelTest {
         assertFalse(vm.state.value.biometricToggleVisible)
 
         bio.enabled = true
-        val vm2 = SettingsViewModel(vault.manager, bio, appearance) { false }
+        val vm2 = SettingsViewModel(vault.manager, bio, appearance, languages) { false }
         runCurrent()
         assertTrue(vm2.state.value.biometricToggleVisible)
         assertTrue(vm2.state.value.biometricEnabled)
@@ -125,5 +142,37 @@ class SettingsViewModelTest {
         vm.onEvent(SettingsEvent.SetTheme(ThemeMode.LIGHT))
         runCurrent()
         assertEquals(ThemeMode.LIGHT, vm.state.value.themeMode)
+    }
+
+    @Test fun `language shows the current choice`() = runTest(dispatcher) {
+        languages.value = AppLanguage.INDONESIAN
+        start()
+        assertEquals(AppLanguage.INDONESIAN, vm.state.value.language)
+    }
+
+    @Test fun `changing language on Android 8-12 applies it and asks to recreate once`() = runTest(dispatcher) {
+        start()
+        vm.onEvent(SettingsEvent.SetLanguage(AppLanguage.INDONESIAN))
+        runCurrent()
+        assertEquals(listOf(AppLanguage.INDONESIAN), languages.changes)
+        assertEquals(AppLanguage.INDONESIAN, vm.state.value.language)
+        assertEquals(1, recreateRequests.size)
+    }
+
+    @Test fun `changing language on Android 13+ does not recreate (the platform does)`() = runTest(dispatcher) {
+        languages.needsRecreate = false
+        start()
+        vm.onEvent(SettingsEvent.SetLanguage(AppLanguage.ENGLISH))
+        runCurrent()
+        assertEquals(listOf(AppLanguage.ENGLISH), languages.changes)
+        assertTrue(recreateRequests.isEmpty())
+    }
+
+    @Test fun `choosing the current language does nothing`() = runTest(dispatcher) {
+        start()
+        vm.onEvent(SettingsEvent.SetLanguage(AppLanguage.SYSTEM))
+        runCurrent()
+        assertTrue(languages.changes.isEmpty())
+        assertTrue(recreateRequests.isEmpty())
     }
 }
