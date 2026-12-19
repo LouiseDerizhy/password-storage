@@ -71,7 +71,7 @@ brand logos/favicons, analytics, crash reporting, ads, widgets, wear OS.
 
 ## Package layout
 ```
-com.nikola.passwordstorage
+com.derizhy.passwordstorage
 ├── App.kt / AppContainer.kt
 ├── core/crypto/        KeyManager, PinKdf, DekVault, BiometricCipherProvider
 ├── core/security/      LockStateManager, LockoutPolicy, ClipboardGuard, SecureWindow

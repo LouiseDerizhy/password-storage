@@ -1,0 +1,115 @@
+package com.derizhy.passwordstorage.ui.settings
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.derizhy.passwordstorage.AppContainer
+import com.derizhy.passwordstorage.core.crypto.BiometricKeys
+import com.derizhy.passwordstorage.core.security.LockStateManager
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+public data class SettingsUiState(
+    /** Shown when the device has strong biometrics, or when it is on (so it can be turned off). */
+    val biometricToggleVisible: Boolean = false,
+    val biometricEnabled: Boolean = false,
+    val biometricBusy: Boolean = false,
+)
+
+public sealed interface SettingsEvent {
+    public data object LockNow : SettingsEvent
+
+    /** On → off directly. Off → on goes through the PIN screen ([SettingsViewModel.enableRequests]). */
+    public data object ToggleBiometric : SettingsEvent
+
+    /** Biometric unlock was turned on by the PIN screen: re-read the state and announce it. */
+    public data object BiometricEnabledElsewhere : SettingsEvent
+}
+
+/** One-shot messages shown as a Snackbar. */
+public sealed interface SettingsMessage {
+    public data object BiometricEnabled : SettingsMessage
+    public data object BiometricDisabled : SettingsMessage
+    public data object BiometricUnavailable : SettingsMessage
+    public data class BiometricError(val text: String) : SettingsMessage
+}
+
+/**
+ * v2-features.md §0: biometric toggle and Lock now. Change PIN is a separate screen.
+ *
+ * Turning biometric unlock ON is not done here: it needs the app PIN first (EnableBiometric screen),
+ * so someone holding the unlocked phone cannot add a biometric path and use it to pass the export
+ * re-authentication. Turning it OFF only removes access and stays a single tap.
+ */
+public class SettingsViewModel internal constructor(
+    private val lockState: LockStateManager,
+    private val biometricKeys: BiometricKeys,
+    private val canUseStrongBiometrics: () -> Boolean,
+) : ViewModel() {
+
+    private val _state = MutableStateFlow(SettingsUiState())
+    public val state: StateFlow<SettingsUiState> = _state.asStateFlow()
+
+    private val _messages = Channel<SettingsMessage>(Channel.BUFFERED)
+    public val messages: Flow<SettingsMessage> = _messages.receiveAsFlow()
+
+    private val _enableRequests = Channel<Unit>(Channel.CONFLATED)
+
+    /** Emits when the user asked to turn biometric unlock on: the Route opens the PIN screen. */
+    public val enableRequests: Flow<Unit> = _enableRequests.receiveAsFlow()
+
+    init {
+        viewModelScope.launch { refreshBiometric() }
+    }
+
+    public fun onEvent(event: SettingsEvent) {
+        when (event) {
+            SettingsEvent.LockNow -> lockState.lock()
+            SettingsEvent.ToggleBiometric -> toggleBiometric()
+            SettingsEvent.BiometricEnabledElsewhere -> viewModelScope.launch {
+                refreshBiometric()
+                if (_state.value.biometricEnabled) _messages.send(SettingsMessage.BiometricEnabled)
+            }
+        }
+    }
+
+    private fun toggleBiometric() {
+        if (_state.value.biometricBusy) return
+        if (!_state.value.biometricEnabled) {
+            _enableRequests.trySend(Unit)
+            return
+        }
+        _state.update { it.copy(biometricBusy = true) }
+        viewModelScope.launch {
+            try {
+                biometricKeys.disableBiometric()
+            } finally {
+                _state.update { it.copy(biometricBusy = false) }
+            }
+            refreshBiometric()
+            _messages.send(SettingsMessage.BiometricDisabled)
+        }
+    }
+
+    private suspend fun refreshBiometric() {
+        val enabled = biometricKeys.isBiometricEnabled()
+        _state.update {
+            it.copy(biometricEnabled = enabled, biometricToggleVisible = enabled || canUseStrongBiometrics())
+        }
+    }
+
+    public companion object {
+        public fun factory(container: AppContainer, canUseStrongBiometrics: () -> Boolean): ViewModelProvider.Factory =
+            viewModelFactory {
+                initializer { SettingsViewModel(container.lockStateManager, container.dekVault, canUseStrongBiometrics) }
+            }
+    }
+}
