@@ -11,18 +11,18 @@ plugins {
 }
 
 android {
-    namespace = "com.nikola.passwordstorage"
+    namespace = "com.derizhy.passwordstorage"
     compileSdk {
         // Compose 1.13 requires API 37.1+; 37.2 is the latest stable platform.
         version = release(37) { minorApiLevel = 2 }
     }
 
     defaultConfig {
-        applicationId = "com.nikola.passwordstorage"
+        applicationId = "com.derizhy.passwordstorage"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.1.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
