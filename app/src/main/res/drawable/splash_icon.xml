@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Splash icon: the launcher padlock, in the splash foreground color (black on light, white on dark).
+     288dp canvas = Android 12+ splash icon size without an icon background (content must fit the
+     central 192dp circle; the padlock uses about the central 100dp). -->
+<!-- lint VectorRaster: 288dp is the Android 12+ splash icon size; drawn once at startup, so the size cost does not matter. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="VectorRaster"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Shackle -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M44,50 L44,43 A10,10 0 0,1 64,43 L64,50"
+        android:strokeWidth="4"
+        android:strokeColor="@color/splash_fg"
+        android:strokeLineCap="round" />
+    <!-- Body -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M40,50 L68,50 A4,4 0 0,1 72,54 L72,72 A4,4 0 0,1 68,76 L40,76 A4,4 0 0,1 36,72 L36,54 A4,4 0 0,1 40,50 Z"
+        android:strokeWidth="4"
+        android:strokeColor="@color/splash_fg" />
+    <!-- Keyhole -->
+    <path
+        android:fillColor="@color/splash_fg"
+        android:pathData="M54,59 A3,3 0 1,1 54,65 A3,3 0 1,1 54,59 Z" />
+</vector>

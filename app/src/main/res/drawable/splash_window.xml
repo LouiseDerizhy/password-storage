@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 8–11 splash: the window background while the app starts (Android 12+ uses the platform
+  splash in values-v31). Same layout: padlock centered, app name near the bottom.
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/window_bg" />
+    <item android:drawable="@drawable/splash_icon" android:gravity="center" />
+    <item android:drawable="@drawable/splash_brand_text" android:gravity="bottom|center_horizontal" android:bottom="64dp" />
+</layer-list>

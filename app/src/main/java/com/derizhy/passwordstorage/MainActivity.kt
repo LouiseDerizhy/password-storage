@@ -52,6 +52,9 @@ public class MainActivity : FragmentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Launched with Theme.PasswordStorage.Starting (the splash). Switch to the normal window
+        // theme before anything is drawn; on Android 12+ the platform splash stays until the first frame.
+        setTheme(R.style.Theme_PasswordStorage)
         // Set before any content is drawn so no frame is ever capturable.
         SecureWindow.apply(window)
         // Transparent bars; icon contrast follows the system dark/light setting, like the theme.

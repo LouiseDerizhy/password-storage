@@ -3,4 +3,10 @@
     <style name="Theme.PasswordStorage" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/window_bg</item>
     </style>
+
+    <!-- Launch theme (manifest). Android 8–11: the splash is the window background; MainActivity
+         switches to Theme.PasswordStorage before drawing. Android 12+: see values-night-v31. -->
+    <style name="Theme.PasswordStorage.Starting">
+        <item name="android:windowBackground">@drawable/splash_window</item>
+    </style>
 </resources>
