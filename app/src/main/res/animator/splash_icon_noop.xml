@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- No visible effect (alpha 1 -> 1, 1 ms). It only exists so the splash icon is an
+     animated-vector: the system then draws it as a vector instead of a bitmap scaled up. -->
+<objectAnimator xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="1"
+    android:propertyName="strokeAlpha"
+    android:valueFrom="1"
+    android:valueTo="1"
+    android:valueType="floatType" />
