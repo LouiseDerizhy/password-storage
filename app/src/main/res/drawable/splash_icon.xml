@@ -12,6 +12,7 @@
     android:viewportHeight="108">
     <!-- Shackle -->
     <path
+        android:name="shackle"
         android:fillColor="#00000000"
         android:pathData="M44,50 L44,43 A10,10 0 0,1 64,43 L64,50"
         android:strokeWidth="4"

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+ splash icon (windowSplashScreenAnimatedIcon). A plain vector is rasterized at 108dp
+     and scaled up (blurry, thick strokes); wrapping it in an animated-vector keeps it a vector. -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/splash_icon">
+    <target
+        android:name="shackle"
+        android:animation="@animator/splash_icon_noop" />
+</animated-vector>
