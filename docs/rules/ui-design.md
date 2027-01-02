@@ -39,7 +39,7 @@ Design intent: feels like a precise instrument. Black, white, grays. Generous wh
 - **Empty state** (no entries): centered outlined lock/key icon 48dp, "No passwords yet", caption "Tap + to add your first one."
 
 ## Splash screen
-- Monochrome, same on every Android version: `bg` background, the launcher padlock centered (`splash_icon`), the app name "Password Storage" near the bottom (`splash_brand_text`: Inter SemiBold converted to vector outlines, so it stays sharp and takes the theme color). Foreground = `textPrimary` (`@color/splash_fg`).
+- Monochrome, same on every Android version: `bg` background, only the launcher padlock centered (`splash_icon`): no app name, no text, no branding image. Foreground = `textPrimary` (`@color/splash_fg`).
 - Android 12+: platform splash (`windowSplashScreen*` in `values-v31` / `values-night-v31`); follows the in-app Theme via `setApplicationNightMode`. Android 8–11: `Theme.PasswordStorage.Starting` window background (`splash_window`); follows the device theme there.
 - No artificial delay and no animation: it shows only while the app actually starts. No library (`core-splashscreen` is not in the approved stack).
 

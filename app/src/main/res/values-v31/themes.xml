@@ -1,10 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Android 12+: platform splash screen. Background = bg token, padlock centered, app name at the
-         bottom (branding image). It follows the in-app Theme choice via setApplicationNightMode. -->
+    <!-- Android 12+: platform splash screen. Background = bg token, padlock centered, no text.
+         It follows the in-app Theme choice via setApplicationNightMode. -->
     <style name="Theme.PasswordStorage.Starting">
         <item name="android:windowSplashScreenBackground">@color/window_bg</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_icon_animated</item>
-        <item name="android:windowSplashScreenBrandingImage">@drawable/splash_brand_text_v31</item>
     </style>
 </resources>
