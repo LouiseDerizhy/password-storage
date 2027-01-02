@@ -273,12 +273,12 @@ private fun SettingsItem(label: String, onClick: (() -> Unit)?, supporting: Stri
     }
 }
 
-/** Section title: medium-weight body size, primary text, a heading for TalkBack navigation. */
+/** Section title: semibold body size, primary text, a heading for TalkBack navigation. */
 @Composable
 private fun SectionHeader(text: String) {
     Text(
         text = text,
-        style = MaterialTheme.typography.titleMedium,
+        style = MaterialTheme.typography.bodyLarge,
         fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.onBackground,
         modifier = Modifier
@@ -312,27 +312,26 @@ private fun About(versionName: String) {
     ) {
         Text(
             text = stringResource(R.string.app_name),
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.Medium,
+            style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onBackground,
         )
         if (versionName.isNotEmpty()) {
             Text(
                 text = stringResource(R.string.settings_about_version, versionName),
-                style = MaterialTheme.typography.bodyMedium,
+                // Tabular figures: digits of equal width.
+                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         Text(
             text = stringResource(R.string.settings_about_license),
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(Dimens.Grid * 2))
         Text(
             text = stringResource(R.string.settings_credit),
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Medium,
+            style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onBackground,
         )
     }
